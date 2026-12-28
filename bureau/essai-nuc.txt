@@ -1,0 +1,14 @@
+# Parcours complet sur le vrai materiel. Conteneurs d'essai prefixes "essai-".
+shot 01-accueil
+key 125
+wait 0.4
+shot 02-menu
+key 1
+click 1796 1056
+wait 0.4
+shot 04-reglages
+key 1
+sh podman run -d --name essai-web alpine sh -c 'i=0; while :; do i=$((i+1)); echo "requete $i"; sleep 1; done'
+ouvre conteneurs
+wait 3
+shot 05-conteneurs

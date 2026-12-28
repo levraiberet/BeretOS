@@ -1,0 +1,79 @@
+# champs de saisie : curseur, selection, presse-papiers, menu, defilement
+wait 1.5
+controles
+wait 0.6
+# clic a la fin du champ de droite (« Nouveau dossier »)
+click 1085 342
+key 102
+type Le 
+wait 0.3
+shot 01-debut
+# fin, puis Maj+Ctrl+gauche : le dernier mot
+key 107
+key 29+42+105
+wait 0.3
+shot 02-mot
+key 29+45
+click 700 342
+key 29+47
+wait 0.3
+shot 03-couper-coller
+# double-clic puis saisie, puis annuler
+click 700 342
+click 700 342
+wait 0.3
+shot 04-double
+type x
+key 29+17
+wait 0.3
+shot 05-annule
+# texte long : defilement
+click 1000 342
+key 107
+type  avec un nom vraiment tres long qui deborde
+wait 0.3
+shot 06-long
+# selection a la souris
+move 1080 342
+down
+move 950 342
+up
+wait 0.3
+shot 07-souris
+rclick 1000 342
+wait 0.4
+shot 08-menu
+# Tout selectionner au clavier dans le menu puis Suppr
+key 103
+key 28
+wait 0.3
+shot 09-tout
+key 111
+wait 0.3
+shot 10-vide
+# sous-menus : delai
+key 1
+rclick 900 520
+wait 0.3
+move 975 621
+wait 0.08
+shot 11-avant-delai
+wait 0.4
+shot 12-apres-delai
+# diagonale : vers le sous-menu en passant sur « Trier par »
+move 1060 640
+wait 0.1
+move 1100 655
+wait 0.1
+move 1150 670
+wait 0.4
+shot 13-diagonale
+# arret sur une autre entree : elle prend la place
+move 960 653
+wait 0.6
+shot 14-autre
+key 1
+key 1
+sh P=$(pidof beretos-bureau); sleep 1; A=$(awk '{print $14+$15}' /proc/$P/stat); sleep 6; B=$(awk '{print $14+$15}' /proc/$P/stat); echo "ticks au repos, 6 s : $((B-A))"
+ouvre fichiers
+wait 1

@@ -1,0 +1,34 @@
+# Polices de repli : emojis, japonais, lettres stylisees, arabe... dans les noms, les titres, le bloc-notes,
+# le terminal et une notification. BUREAU_SECOURS=<dossier share/fonts> ; sans les logiciels : des carres.
+sh printf '#!/bin/sh\n[ "$1" = --terminal ] && exec /bin/sh\nexit 3\n' > /essai/atelier; chmod +x /essai/atelier
+sh mkdir -p /data/polices && cd /data/polices && rm -rf ./* && : > "🎮 Discord ・ salon vocal.txt" && : > "日本語のメモ・ファイル.txt" && : > "𝓛𝓮𝓽𝓽𝓻𝓮𝓼 𝕤𝕥𝕪𝕝é𝕖𝕤 ｆｕｌｌ.txt" && : > "مرحبا שלום.txt" && : > "👨‍👩‍👧 👍🏽 🇫🇷 1️⃣ ❤️ ✅.txt" && : > "ไทย हिन्दी 한글 ᏣᎳᎩ.txt" && printf 'Emojis : 😀 🎉 ❤️ ✅ ⚡ 👨‍👩‍👧 👍🏽 🇫🇷 1️⃣ fin\nJaponais : 日本語・テキスト 한글 中文 fin\nStyle : 𝓑𝓸𝓷𝓳𝓸𝓾𝓻 𝕄𝕠𝕟𝕕𝕖 ｆｕｌｌ ①②③ fin\nSymboles : ★☆♠♣♥♦ ✓✗ ➜ ⌘ ∑∫≈ fin\nAutres : مرحبا שלום ไทย हिन्दी é fin\n' > a.txt && mkdir "📁 Musique ♫ 音楽 🎧"
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.6
+key 29+38
+type /data/polices
+key 28
+wait 0.8
+shot 1-noms
+# dossier au nom illustre : titre d'onglet et fil d'Ariane (premier de la liste)
+key 102
+key 28
+wait 0.6
+shot 1b-titre
+key 56+105
+wait 0.6
+type a.
+key 28
+wait 1
+shot 2-blocnotes
+ouvre terminal
+wait 1.2
+type cat /data/polices/a.txt
+key 28
+wait 0.8
+shot 3-terminal
+toast 🎉 Téléchargement terminé ・ 日本語 👍🏽
+wait 0.6
+shot 4-notification
+sh for c in $(cat /proc/$PPID/task/$PPID/children); do grep -q beretos /proc/$c/comm && P=$c; done; echo "MEM $(grep -E 'VmRSS|RssAnon|RssFile' /proc/$P/status | tr -s ' \t\n' ' ')"

@@ -1,0 +1,17 @@
+# Menu de la Bibliotheque et desinstallation
+sh atelier magasin icones
+sh atelier installees vlc gimp
+wait 1
+ouvre magasin
+wait 3
+click 418 860
+wait 1
+click 1480 493
+wait 0.6
+shot 01-menu
+click 1553 598
+wait 0.6
+shot 02-confirmer
+key 28
+wait 3
+shot 03-desinstalle

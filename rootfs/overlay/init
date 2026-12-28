@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+# Etape 1 : la racine initramfs ("rootfs") refuse pivot_root, ce qui casse crun.
+# On la remonte sur elle-meme (bind) et on bascule dessus : la racine a alors un
+# montage parent, pivot_root marche, et rien n'est recopie en memoire.
+b=/bin/busybox
+# Le noyau cree cette racine en 1777 : sshd refuserait toutes les cles.
+$b chmod 755 /
+$b mount -t devtmpfs devtmpfs /dev 2>/dev/null
+$b mkdir -p /newroot
+$b mount --bind / /newroot || exec $b sh
+$b mount --move /dev /newroot/dev
+cd /newroot || exec $b sh
+$b mount --move . /
+exec $b chroot . /sbin/beretos-init

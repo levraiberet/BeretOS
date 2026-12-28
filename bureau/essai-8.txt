@@ -1,0 +1,23 @@
+# Barre 0.5 : noms des fenetres, infobulles, icones, pas d'Internet
+wait 1
+move 1776 1056
+wait 0.2
+shot a-infobulle
+ouvre fichiers
+ouvre terminal
+ouvre calculatrice
+ouvre wifi
+wait 1.5
+key 125
+wait 0.4
+shot b-menu
+key 1
+key 56+15
+wait 0.1
+shot c-tab
+ouvre systeme
+ouvre conteneurs
+ouvre journal
+ouvre editeur
+wait 0.5
+shot d-plein

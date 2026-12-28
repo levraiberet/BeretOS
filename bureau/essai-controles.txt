@@ -1,0 +1,110 @@
+# Boite a outils Windows 11 : tous les controles, menus, dialogues, dans les deux themes
+wait 1.5
+controles
+wait 0.6
+shot 01-sombre
+move 640 307
+wait 0.8
+shot 02-bulle
+rclick 900 520
+wait 0.4
+shot 03-menu
+key 108
+key 108
+key 108
+key 106
+wait 0.4
+shot 04-sous-menu-clavier
+key 1
+key 1
+key 59
+wait 0.4
+shot 05-menu-f1
+# sous-menu a la souris, puis clic a cote (ferme sans agir)
+key 1
+rclick 900 520
+wait 0.3
+move 975 620
+wait 0.4
+shot 06-sous-menu-souris
+click 700 800
+wait 0.4
+shot 07-ferme
+# liste deroulante
+click 1180 342
+wait 0.4
+shot 08-liste
+key 1
+# curseur tire, barre de defilement survolee puis tiree
+move 781 466
+down
+move 830 466
+up
+move 935 650
+wait 0.4
+shot 09-barre-large
+down
+move 935 700
+up
+wait 0.3
+shot 10-defile
+# confirmation, focus au clavier
+click 796 574
+wait 0.4
+key 15
+wait 0.3
+shot 11-confirmation
+key 1
+click 931 574
+wait 0.6
+shot 12-dialogue
+key 1
+wait 0.3
+# theme clair
+click 999 528
+wait 0.6
+shot 13-clair
+rclick 900 520
+wait 0.3
+move 975 652
+wait 0.4
+shot 14-clair-sous-menu
+key 1
+key 1
+click 796 574
+wait 0.4
+shot 15-clair-confirmation
+key 1
+click 931 574
+wait 0.6
+shot 16-clair-dialogue
+key 1
+# anneau de focus
+key 15
+key 15
+wait 0.3
+shot 17-clair-focus
+# bord de l'ecran : la fenetre en bas a droite, le menu se retourne
+move 900 203
+down
+move 1800 700
+up
+wait 0.3
+rclick 1900 1000
+wait 0.4
+shot 18-bord
+key 1
+# les menus des applications existantes (Fichiers), qui depassent leur fenetre
+click 1914 203
+sh mkdir -p /data/Documents /data/Téléchargements; cd /data; echo x > Rapport.docx; echo ok
+ouvre fichiers
+wait 1
+rclick 960 700
+wait 0.4
+shot 19-fichiers-vide
+key 1
+click 900 372
+rclick 900 372
+wait 0.4
+shot 20-fichiers-element
+key 1

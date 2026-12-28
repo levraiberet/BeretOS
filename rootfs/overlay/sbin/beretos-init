@@ -1,0 +1,104 @@
+#!/bin/busybox sh
+# PID 1 de BeretOS : montages, services supervises, arret propre.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Heure de Paris, ete et hiver (musl n'a pas besoin de tzdata).
+export TZ=CET-1CEST,M3.5.0,M10.5.0/3
+. /usr/lib/beretos/common.sh
+
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev
+mkdir -p /dev/pts /dev/shm /dev/mqueue
+mount -t devpts -o gid=5,mode=620,ptmxmode=666,nosuid,noexec devpts /dev/pts
+mount -t tmpfs -o mode=1777,nosuid,nodev shm /dev/shm
+mount -t mqueue mqueue /dev/mqueue 2>/dev/null
+mount -t tmpfs -o mode=0755,nosuid,nodev,size=25% run /run
+mount -t tmpfs -o mode=1777,nosuid,nodev,size=25% tmp /tmp
+mount -t cgroup2 -o nsdelegate,nosuid,nodev,noexec cgroup2 /sys/fs/cgroup
+mount -t securityfs securityfs /sys/kernel/security 2>/dev/null
+mount -t bpf bpf /sys/fs/bpf 2>/dev/null
+mount -o rshared none /
+ln -sf /proc/self/fd /dev/fd
+mkdir -p /run/beretos /run/lock /var/log /var/tmp
+dmesg -n 5
+log "BeretOS $(cat /etc/beretos-version) : demarrage"
+
+# Modules (seulement si le noyau en livre ; sinon tout est integre).
+if [ -d "/lib/modules/$(uname -r)" ]; then
+	for m in $(cat /etc/modules); do modprobe -q "$m"; done
+	find /sys/devices -name modalias -exec cat {} + 2>/dev/null | sort -u |
+		xargs modprobe -qab 2>/dev/null
+fi
+
+# Watchdog materiel en premier.
+( wait_file /dev/watchdog; supervise watchdog watchdog -F -t 10 -T 60 /dev/watchdog; wait ) &
+
+hostname beretos
+ip link set lo up
+sysctl -q -p /etc/sysctl.conf 2>/var/log/sysctl.log
+
+# Delegation des controleurs cgroup v2.
+for c in $(cat /sys/fs/cgroup/cgroup.controllers); do
+	echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || log "cgroup : controleur $c refuse"
+done
+
+supervise syslogd syslogd -n -O /var/log/messages -s 1024 -b 1
+# Turbo coupe : ce NUC se fige des 3,6 GHz sur certains calculs a quatre fils (stress-ng dither), sous Ubuntu aussi ;
+# stable a 3,5 GHz. beretos.turbo=oui sur la ligne du noyau pour le remettre.
+[ "$(cmdline_opt turbo)" = oui ] || echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null
+[ -e /sys/devices/system/cpu/intel_pstate/max_perf_pct ] && supervise thermal /usr/lib/beretos/thermal.sh
+[ -c /dev/tty1 ] && supervise bureau /usr/lib/beretos/bureau.sh
+
+# Tout le reste en parallele.
+/usr/lib/beretos/tune.sh &
+/usr/lib/beretos/storage.sh &
+/usr/lib/beretos/net.sh &
+/usr/lib/beretos/sshd.sh &
+( wait_file /run/beretos/storage.ready; beretos-affichage demarrage; wifi demarrage ) &
+supervise veille beretos-veille garde
+supervise acpid acpid -f
+# NTP continu (serveur DHCP, plus le pool si un DNS existe), une fois l'heure traitee.
+( wait_file /run/beretos/clock
+  s=$(cat /run/beretos/server 2>/dev/null)
+  peers=${s:+-p $s}
+  grep -q nameserver /etc/resolv.conf && peers="$peers -p pool.ntp.org"
+  supervise ntpd ntpd -n $peers
+  wait ) &
+# Conteneurs restart=always : apres l'heure (30 s au plus) et le stockage.
+( i=0
+  while [ ! -e /run/beretos/clock ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+  wait_file /run/beretos/storage.ready
+  podman start --all --filter restart-policy=always >/var/log/restart.log 2>&1 ) &
+/usr/lib/beretos/health.sh &
+
+shutdown_system() {
+	trap '' TERM INT USR1 USR2
+	log "arret ($1)"
+	touch /run/beretos/stopping
+	timeout -s KILL 40 podman stop --all -t 10 >/dev/null 2>&1
+	# Tuer tout sauf le watchdog : il reste arme si l'arret se bloque.
+	keep=" $(pidof watchdog) "
+	for sig in TERM KILL; do
+		for d in /proc/[0-9]*; do
+			p=${d#/proc/}
+			[ "$p" = 1 ] && continue
+			case $keep in *" $p "*) continue ;; esac
+			[ -n "$(tr -d '\0' 2>/dev/null < $d/cmdline)" ] && kill -$sig "$p" 2>/dev/null
+		done
+		sleep 1
+	done
+	sync
+	swapoff -a 2>/dev/null
+	timeout -s KILL 20 umount -a -r 2>/dev/null
+	sync
+	"$1" -f
+}
+trap 'shutdown_system poweroff' USR2
+trap 'shutdown_system halt' USR1
+trap 'shutdown_system reboot' TERM INT
+
+# wait ramasse aussi les orphelins rattaches a PID 1.
+while :; do
+	sleep 3600 &
+	wait $!
+done

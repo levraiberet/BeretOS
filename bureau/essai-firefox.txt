@@ -1,0 +1,78 @@
+# Firefox reel : menus, listes, glisser-deposer, onglet detache, selecteur de fichier, plein ecran.
+wait 1
+key 56+62
+ouvre firefox
+wait 16
+key 125+103
+wait 1
+key 29+38
+wait 0.5
+type file:///essai/essai-firefox.html
+key 28
+wait 3
+shot 01-page
+# mot choisi puis glisse vers la zone de depot
+click 120 190
+click 120 190
+wait 2
+move 120 190
+down
+wait 0.2
+move 135 200
+wait 0.2
+move 160 230
+wait 0.2
+move 500 420
+wait 0.2
+move 800 530
+wait 0.5
+shot 02-glisse
+up
+wait 1
+shot 03-depose
+# liste deroulante
+click 200 310
+wait 1
+shot 04-liste
+key 108
+key 108
+key 28
+wait 0.8
+# menu principal et sous-menu
+click 1895 64
+wait 1.2
+shot 05-menu
+key 1
+wait 0.5
+rclick 1300 500
+wait 1
+shot 06-contextuel
+key 1
+wait 0.5
+# selecteur de fichier
+click 87 416
+wait 2.5
+shot 07-fichier
+key 1
+wait 1
+# plein ecran
+key 87
+wait 2.5
+shot 08-f11
+key 87
+wait 2
+shot 09-retour
+# nouvel onglet puis onglet detache par glisser
+key 29+20
+wait 1.5
+move 150 22
+down
+wait 0.2
+move 170 60
+wait 0.2
+move 700 400
+wait 2
+shot 10-onglet-glisse
+up
+wait 3
+shot 11-detache

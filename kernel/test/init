@@ -1,0 +1,69 @@
+#!/bin/sh
+# Initramfs de test du noyau BeretOS : verifie le noyau puis eteint la machine.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+IP=/usr/sbin/ip
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
+echo "BERETOS-TEST init a $(cut -d' ' -f1 /proc/uptime) s"
+mkdir -p /run /tmp; mount -t tmpfs tmpfs /run; mount -t tmpfs tmpfs /tmp
+ok() { echo "OK   $1"; }; ko() { echo "FAIL $1"; FAIL=1; }
+t() { n=$1; shift; if "$@" >/tmp/t.log 2>&1; then ok "$n"; else ko "$n"; cat /tmp/t.log; fi; }
+FAIL=0
+echo "noyau $(uname -r) ; cmdline: $(cat /proc/cmdline)"
+
+mount -t cgroup2 none /sys/fs/cgroup
+c=/sys/fs/cgroup
+echo "cgroup controllers: $(cat $c/cgroup.controllers)"
+for k in cpuset cpu io memory pids; do t "cgroup2 controleur $k" sh -c "echo +$k > $c/cgroup.subtree_control"; done
+mkdir $c/t
+t "cgroup2 memory.max/cpu.max/pids.max/cpuset" sh -c "echo 64M > $c/t/memory.max; echo '50000 100000' > $c/t/cpu.max; echo 20 > $c/t/pids.max; echo 0 > $c/t/cpuset.cpus; echo \$\$ > $c/t/cgroup.procs; grep -q '/t$' /proc/self/cgroup"
+
+mkdir -p /tmp/l /tmp/u /tmp/w /tmp/m; echo bas > /tmp/l/f
+t "overlayfs" sh -c "mount -t overlay o -olowerdir=/tmp/l,upperdir=/tmp/u,workdir=/tmp/w /tmp/m && grep -q bas /tmp/m/f && echo haut > /tmp/m/g && test -f /tmp/u/g"
+t "namespaces user+pid+mnt+uts+ipc+net+cgroup" /usr/bin/unshare -U -r -p -f -m -u -i -n -C true
+
+echo 1 > /proc/sys/net/ipv4/ip_forward
+$IP link set lo up
+for i in /sys/class/net/eth*; do echo "interface ${i##*/} pilote $(basename $(readlink $i/device/driver))"; done
+$IP link set eth0 up; $IP addr add 10.0.2.15/24 dev eth0; $IP route add default via 10.0.2.2
+t "reseau eth0 (virtio) ping passerelle" ping -c2 -W5 10.0.2.2
+if [ -e /sys/class/net/eth1 ]; then
+    $IP link set eth1 up; $IP addr add 10.0.3.15/24 dev eth1
+    for _ in 1 2 3 4 5 6 7 8 9 10; do grep -qx 1 /sys/class/net/eth1/carrier 2>/dev/null && break; sleep 1; done
+    t "reseau eth1 (e1000e) ping passerelle" ping -c2 -W5 10.0.3.2
+fi
+t "bridge" sh -c "$IP link add br0 type bridge && $IP addr add 10.88.0.1/24 dev br0 && $IP link set br0 up"
+t "veth + netns" sh -c "$IP netns add ct && $IP link add v0 type veth peer name v1 && $IP link set v0 master br0 up && $IP link set v1 netns ct && $IP -n ct addr add 10.88.0.2/24 dev v1 && $IP -n ct link set v1 up && $IP -n ct route add default via 10.88.0.1"
+cat > /tmp/nft <<'N'
+table inet beret {
+  chain transit { type filter hook forward priority filter; policy accept; ct state established,related counter accept; }
+  chain post { type nat hook postrouting priority srcnat; ip saddr 10.88.0.0/24 oifname "eth0" counter masquerade; }
+  chain pre { type nat hook prerouting priority dstnat; tcp dport 8080 dnat ip to 10.88.0.2:80; }
+  chain in { type filter hook input priority filter; fib daddr type local accept; meta l4proto tcp reject with tcp reset; }
+}
+N
+t "nftables ct/nat/masquerade/dnat/fib/reject" nft -f /tmp/nft
+t "NAT depuis le netns conteneur" $IP netns exec ct ping -c2 -W5 10.0.2.2
+t "compteur masquerade non nul" sh -c "nft list chain inet beret post | grep -qE 'packets [1-9]'"
+t "macvlan" $IP link add mv0 link eth0 type macvlan mode bridge
+t "ipvlan" sh -c "$IP link add d0 type dummy && $IP link add iv0 link d0 type ipvlan mode l2"
+t "vxlan" $IP link add vx0 type vxlan id 42 dev eth0 dstport 4789
+t "tun" sh -c "$IP tuntap add tun0 mode tun"
+t "fuse" sh -c "test -c /dev/fuse && grep -qw fuse /proc/filesystems"
+t "systemes de fichiers ext4 xfs overlay vfat squashfs erofs" sh -c "for f in ext4 xfs overlay vfat squashfs erofs; do grep -qw \$f /proc/filesystems || exit 1; done"
+t "zram zstd + swap" sh -c "echo zstd > /sys/block/zram0/comp_algorithm && echo 128M > /sys/block/zram0/disksize && mkswap /dev/zram0 && swapon /dev/zram0"
+t "virtio-blk ext4" sh -c "test -b /dev/vda && /usr/sbin/mke2fs -q /dev/vda && mount -t ext4 /dev/vda /tmp/m && umount /tmp/m"
+t "BBR" grep -qx bbr /proc/sys/net/ipv4/tcp_congestion_control
+t "qdisc fq par defaut" grep -qx fq /proc/sys/net/core/default_qdisc
+t "MGLRU actif" sh -c "grep -q 0x000[1-7] /sys/kernel/mm/lru_gen/enabled"
+t "THP madvise" grep -q '\[madvise\]' /sys/kernel/mm/transparent_hugepage/enabled
+t "seccomp filtre" grep -qw kill_process /proc/sys/kernel/seccomp/actions_avail
+t "BPF JIT" grep -qx 1 /proc/sys/net/core/bpf_jit_enable
+t "io_uring" grep -qx 0 /proc/sys/kernel/io_uring_disabled
+t "panic=10" grep -qx 10 /proc/sys/kernel/panic
+echo "watchdog: $(cat /sys/class/watchdog/watchdog0/identity 2>/dev/null)"
+t "watchdog materiel" test -c /dev/watchdog0
+echo "preemption: $(dmesg | grep -i 'Dynamic Preempt' | tail -1)"
+echo "vulnerabilites:"; grep -H . /sys/devices/system/cpu/vulnerabilities/* | sed 's|.*/|  |'
+echo "--- dmesg err/warn"; dmesg -r | grep '^<[0-3]>' ; dmesg | grep -E 'WARNING:|Call Trace|BUG:' | head
+echo "BERETOS-TEST RESULTAT fail=$FAIL a $(cut -d' ' -f1 /proc/uptime) s"
+sync; poweroff -f

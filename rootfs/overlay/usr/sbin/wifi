@@ -1,0 +1,96 @@
+#!/bin/sh
+# wifi liste | etat | joindre <reseau> (cle dans WIFI_CLE) | oublier <reseau> | coupe
+# La carte et ses pilotes restent eteints tant qu'aucun reseau n'est enregistre.
+. /usr/lib/beretos/common.sh
+D=/data/beretos; [ -d $D ] || D=/run/beretos
+C=$D/wifi.conf OFF=$D/wifi.coupe
+
+carte() { for d in /sys/class/net/*; do [ -e "$d/phy80211" ] && { echo "${d##*/}"; return; }; done; }
+cli() { wpa_cli -p /run/wpa -i "$I" "$@" 2>/dev/null; }
+allume() {
+	I=$(carte)
+	if [ -z "$I" ]; then
+		modprobe -q iwlwifi; modprobe -q iwlmvm
+		i=0; while [ $i -lt 50 ]; do I=$(carte); [ -n "$I" ] && break; sleep 0.1; i=$((i + 1)); done
+		[ -n "$I" ] || { echo "Aucune carte Wi-Fi."; exit 5; }
+	fi
+	rm -f $OFF
+	pidof wpa_supplicant >/dev/null && return
+	[ -s $C ] || (umask 077; printf 'ctrl_interface=/run/wpa\nupdate_config=1\ncountry=FR\n' > $C)
+	ip link set "$I" up
+	wpa_supplicant -B -D nl80211 -i "$I" -c $C >> /var/log/wifi.log 2>&1 || { echo "Le Wi-Fi ne démarre pas."; exit 5; }
+	setsid udhcpc -f -i "$I" -x hostname:beretos -t 5 -T 1 -A 2 -s /usr/lib/beretos/udhcpc.sh </dev/null >> /var/log/wifi.log 2>&1 &
+	echo $! > /run/beretos/wifi.pid
+}
+hexa() { printf '%s' "$1" | hexdump -ve '1/1 "%02x"'; }
+numero() { # numero du reseau enregistre sous ce nom
+	cli list_networks | tail -n +2 | while IFS='	' read -r n s _; do
+		[ "$(printf '%b' "$s")" = "$1" ] && { echo "$n"; break; }
+	done
+}
+
+case $1 in
+demarrage) [ ! -e $OFF ] && grep -q '^network=' $C 2>/dev/null && allume ;;
+liste) # force(dBm), marques (s protege, e entreprise, c connecte, k enregistre), nom
+	allume
+	cli scan >/dev/null
+	i=0; while [ $i -lt 40 ]; do sleep 0.1; [ $i -ge 20 ] && [ -n "$(cli scan_results | sed -n 2p)" ] && break; i=$((i + 1)); done
+	known=$(cli list_networks | tail -n +2 | cut -f2)
+	cur=$(cli status | sed -n 's/^ssid=//p')
+	cli scan_results | tail -n +2 | sort -t'	' -k3,3nr | while IFS='	' read -r _ _ sig fl s; do
+		[ -n "$s" ] || continue
+		case $s in *'\x00'*) continue ;; esac
+		m=-
+		case $fl in *EAP*) m=${m}e ;; *PSK* | *SAE*) m=${m}s ;; *WEP*) continue ;; esac
+		[ "$s" = "$cur" ] && m=${m}c
+		printf '%s\n' "$known" | grep -qxF -- "$s" && m=${m}k
+		printf '%s\t%s\t%b\n' "$sig" "$m" "$s"
+	done | awk -F'\t' '!vu[$3]++'
+	;;
+joindre)
+	allume
+	n=$(numero "$2")
+	if [ -n "$WIFI_CLE" ] || [ -z "$n" ]; then
+		[ -n "$n" ] && cli remove_network "$n" >/dev/null
+		n=$(cli add_network) neuf=1
+		cli set_network "$n" ssid "$(hexa "$2")" >/dev/null
+		if [ -n "$WIFI_CLE" ]; then
+			[ "$(cli set_network "$n" psk "\"$WIFI_CLE\"")" = OK ] || { cli remove_network "$n" >/dev/null; echo "La clé doit avoir 8 à 63 caractères."; exit 4; }
+			cli set_network "$n" key_mgmt "WPA-PSK WPA-PSK-SHA256 SAE" >/dev/null
+			cli set_network "$n" ieee80211w 1 >/dev/null
+		else
+			cli set_network "$n" key_mgmt NONE >/dev/null
+		fi
+	fi
+	cli select_network "$n" >/dev/null
+	ok= i=0
+	while [ $i -lt 100 ]; do
+		sleep 0.2; i=$((i + 1))
+		s=$(cli status)
+		case $s in *wpa_state=COMPLETED*) [ "$(printf '%s\n' "$s" | sed -n 's/^id=//p')" = "$n" ] && { ok=1; break; } ;; esac
+		cli list_networks | grep "^$n	" | grep -q TEMP-DISABLED && break
+	done
+	if [ -z "$ok" ]; then
+		[ -n "$neuf" ] && cli remove_network "$n" >/dev/null
+		cli enable_network all >/dev/null
+		echo "Connexion refusée. Vérifiez la clé."; exit 4
+	fi
+	cli enable_network all >/dev/null
+	cli save_config >/dev/null
+	kill -USR2 "$(cat /run/beretos/wifi.pid)"; kill -USR1 "$(cat /run/beretos/wifi.pid)"
+	i=0; while [ $i -lt 75 ]; do ip -4 addr show dev "$I" | grep -q 'inet ' && exit 0; sleep 0.2; i=$((i + 1)); done
+	echo "Connecté, mais le réseau ne donne pas d'adresse."; exit 6
+	;;
+oublier) allume; n=$(numero "$2"); [ -n "$n" ] && cli remove_network "$n" >/dev/null && cli save_config >/dev/null ;;
+coupe)
+	touch $OFF
+	I=$(carte)
+	kill "$(cat /run/beretos/wifi.pid 2>/dev/null)" 2>/dev/null
+	killall -q wpa_supplicant
+	[ -n "$I" ] && { ip -4 addr flush dev "$I"; ip link set "$I" down; rm -f "/run/beretos/dns.$I" /run/beretos/wifi.nom; }
+	cat /run/beretos/dns.* > /etc/resolv.conf 2>/dev/null
+	modprobe -qr iwlmvm iwlwifi 2>/dev/null; true
+	;;
+etat) I=$(carte); [ -n "$I" ] && cli status | sed -n 's/^\(ssid\|wpa_state\|ip_address\)=//p' ;;
+*) sed -n 2p "$0"; exit 1 ;;
+esac

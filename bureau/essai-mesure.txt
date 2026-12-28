@@ -1,0 +1,13 @@
+# Temps d'une image : cinq fenetres (Suivi est deja ouverte), puis Super+Maj+M (125+42+39 en AZERTY).
+# Sur la machine : ouvrir cinq fenetres et taper Super+Maj+M ; resultat dans /tmp/beretos-mesure.txt.
+wait 1.5
+sh rm -f /tmp/beretos-mesure.txt
+ouvre fichiers
+ouvre terminal
+ouvre calculatrice
+ouvre editeur
+ouvre journal
+wait 1
+key 125+42+39
+wait 3
+sh cat /tmp/beretos-mesure.txt

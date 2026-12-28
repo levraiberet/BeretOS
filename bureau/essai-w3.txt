@@ -1,0 +1,10 @@
+wait 1
+ouvre firefox
+wait 12
+shot 1-ff
+move 1520 160
+wait 1
+shot 2-ff
+key 125+103
+wait 2
+shot 3-ff

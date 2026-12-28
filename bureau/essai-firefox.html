@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>Essai</title><style>body{margin:0;font:24px sans-serif}*{position:absolute;box-sizing:border-box}head,head *,option{position:static}
+#a{left:50px;top:80px;width:400px;height:50px;font:24px monospace}#b{left:600px;top:80px;width:500px;height:200px;font:24px monospace}
+#s{left:50px;top:200px;width:300px;height:50px;font-size:24px}#f{left:50px;top:320px}#z{left:600px;top:350px;width:500px;height:200px;background:#cde}
+#j{left:50px;top:600px;width:1500px;height:200px;white-space:pre;font:22px monospace}</style>
+<div style="left:50px;top:20px">Essai du serveur Wayland</div><input id=a value="glissemoi"><textarea id=b></textarea>
+<select id=s><option>un</option><option>deux</option><option>trois</option><option>quatre</option></select><input type=file id=f><div id=z>zone de dépôt</div><div id=j></div>
+<script>const l=m=>{j.textContent+=m+"\n"};
+z.ondragover=e=>e.preventDefault();z.ondrop=e=>{e.preventDefault();l("depose: "+e.dataTransfer.getData("text/plain"))};
+s.onchange=()=>l("choix: "+s.value);document.onfullscreenchange=()=>l("plein ecran "+!!document.fullscreenElement);
+onkeydown=e=>{if(e.key.length==1&&e.target!=a&&e.target!=b)l("touche "+e.key)};onresize=()=>l("taille "+innerWidth+"x"+innerHeight)</script>

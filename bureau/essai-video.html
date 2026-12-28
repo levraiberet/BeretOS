@@ -1,0 +1,2 @@
+<!doctype html><meta charset=utf-8><title>Vidéo</title><body style="margin:0;background:#000;color:#0f0;font:30px monospace"><div id=t>...</div><video id=v src=v.mp4 muted autoplay loop style="width:100vw;height:85vh"></video><script>
+let d=performance.now();setInterval(()=>{let q=v.getVideoPlaybackQuality();t.textContent=`t=${((performance.now()-d)/1000).toFixed(1)} lecture=${v.currentTime.toFixed(1)} images=${q.totalVideoFrames} perdues=${q.droppedVideoFrames} ${v.videoWidth}x${v.videoHeight}`},500)</script>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Commandes du systeme (podman, reboot...) lancees depuis les logiciels du SSD, dans le meme dossier.
+exec busybox nsenter -t 1 -m -- /bin/sh -c 'cd "$1" 2>/dev/null || cd /; shift; exec "$@"' hote "$PWD" "${0##*/}" "$@"

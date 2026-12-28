@@ -1,0 +1,7 @@
+#!/bin/sh
+# Fausse commande wifi pour les essais sans carte.
+case $1 in
+liste) sleep 1; [ -e /tmp/wifi-ok ] && c=ck
+printf '%s\t-%s\t%s\n' -48 "s$c" 'Maison été 5G' -60 sk Bureau -66 s Voisin -71 - 'Café gratuit' -80 e eduroam ;;
+joindre) sleep 1; [ "$WIFI_CLE" = Cle1234567 ] && touch /tmp/wifi-ok || { echo "Connexion refusée. Vérifiez la clé."; exit 4; } ;;
+esac

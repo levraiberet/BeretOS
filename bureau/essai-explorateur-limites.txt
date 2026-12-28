@@ -1,0 +1,113 @@
+# disque plein, autre disque, fichiers speciaux, dossier dans lui-meme, disparition, 10 000 fichiers
+sh python3 /essai/essai-explorateur.py gros && echo ok
+sh mkdir -p /mnt/bulk && mount -t tmpfs -o size=8m tmpfs /mnt/bulk && echo monte
+sh cd /data/Documents && mkdir -p Src/sous && head -c 3000000 /dev/urandom > Src/sous/gros.bin && echo "éàç" > "Src/accentué é.txt" && ln -s /etc/passwd Src/lien && mkfifo Src/tube && chmod 700 Src/sous && sha256sum Src/sous/gros.bin > /essai/somme && echo pret
+ouvre fichiers
+wait 0.8
+# deplacer vers un autre disque
+key 29+38
+type /data/Documents
+key 28
+wait 0.4
+type src
+key 29+45
+key 29+38
+type /mnt/bulk
+key 28
+wait 0.4
+key 29+47
+wait 2
+shot 01-deplace-tube
+key 28
+wait 0.4
+sh echo source:; ls -A /data/Documents/Src /data/Documents/Src/sous 2>&1; echo dest:; ls -lA /mnt/bulk/Src /mnt/bulk/Src/sous; cd /mnt/bulk/Src/sous && sha256sum gros.bin | cut -c1-20; cut -c1-20 /essai/somme
+# disque plein : copier 12 Mo sur 8 Mo
+sh key=1; head -c 12000000 /dev/urandom > /data/Documents/trop.bin; echo ok
+key 29+38
+type /data/Documents
+key 28
+wait 0.4
+type trop
+key 29+46
+key 29+38
+type /mnt/bulk
+key 28
+wait 0.4
+key 29+47
+wait 1.5
+shot 02-plein
+sh echo plein:; ls -A /mnt/bulk; ls -l /data/Documents/trop.bin | wc -l
+key 28
+wait 0.3
+# dossier dans lui-meme
+sh mkdir -p /data/Documents/Boucle/dedans; echo ok
+key 29+38
+type /data/Documents
+key 28
+wait 0.4
+type boucle
+key 29+46
+key 29+38
+type /data/Documents/Boucle/dedans
+key 28
+wait 0.4
+key 29+47
+wait 1
+shot 03-boucle
+sh echo boucle:; find /data/Documents/Boucle
+key 28
+wait 0.3
+# source disparue avant le collage
+key 29+38
+type /data/Documents
+key 28
+wait 0.4
+type trop
+key 29+46
+sh rm /data/Documents/trop.bin; echo disparu
+key 29+38
+type /data/Bureau
+key 28
+wait 0.4
+key 29+47
+wait 1
+shot 04-disparu
+key 28
+wait 0.3
+# 10 000 fichiers
+sh cd /data/Documents/Gros && for f in *.txt; do echo "$f contenu" > "$f"; done; echo rempli
+key 29+38
+type /data/Documents/Gros
+key 28
+wait 1.5
+shot 05-gros
+key 107
+wait 0.5
+shot 06-fin
+key 29+16
+wait 0.2
+click 1440 300
+key 29+16
+wait 0.3
+key 29+46
+key 29+38
+type /data/Bureau
+key 28
+wait 0.4
+key 29+47
+wait 0.9
+shot 07-copie
+wait 0.6
+shot 07b-copie
+wait 6
+sh echo copies:; ls /data/Bureau | wc -l; ls -a /data/Bureau | grep -c partiel
+shot 08-apres
+# suppression definitive avec confirmation
+key 29+16
+wait 0.3
+key 42+111
+wait 0.6
+shot 09-confirmer
+key 28
+wait 6
+sh echo reste:; ls /data/Bureau | wc -l; ls /data/Documents/Gros | wc -l

@@ -1,0 +1,66 @@
+# Explorateur et visionneuse sur un petit ecran
+screen 1280 800
+sh rm -rf /tmp/z /data/.corbeille /data/captures; mkdir -p /tmp/z/projets /data/captures /data/essai; cd /data/essai; rm -rf ./*; mkdir sous; echo 'int main(void) { return 0; } /* ok */' > main.c; printf 'print("salut")  # essai\n' > outil.py; echo bonjour > note.txt; printf 'x\0y' > bin.dat; touch archive.tar.gz doc.pdf
+wait 1
+key 56+62
+key 99
+wait 1.5
+sh cp "$(ls -t /data/captures/*.png | head -1)" /data/essai/ecran.png; ls /data/essai
+ouvre fichiers
+wait 0.8
+shot f0-ouverture
+key 29+38
+key 29+14
+key 29+14
+type /data/essai
+key 28
+wait 0.6
+shot f1-liste
+key 108
+kdown 42
+key 108
+key 108
+kup 42
+shot f2-selection
+rclick 640 330
+wait 0.3
+shot f3-menu
+key 1
+key 29+30
+key 29+46
+key 29+47
+wait 1.2
+sh ls /data/essai
+shot f4-copies
+key 1
+key 33
+key 24
+wait 0.2
+key 111
+wait 0.8
+sh ls /data/essai /data/.corbeille/files /data/.corbeille/info
+shot f5-corbeille
+key 42+111
+wait 0.3
+shot f6-confirmation
+key 1
+key 29+42+49
+wait 0.3
+shot f7-nouveau
+type mon dossier
+key 28
+wait 0.3
+sh ls /data/essai
+key 18
+key 46
+key 28
+wait 1.5
+shot v1-image
+key 13
+key 13
+wait 0.3
+shot v2-zoom
+key 19
+key 11
+wait 0.3
+shot v3-pivot

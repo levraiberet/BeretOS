@@ -1,0 +1,51 @@
+# volet : icones, epingles, arborescence, cle USB (fausse : BUREAU_DISQUES=/essai/disques), ejection
+sh python3 /essai/essai-explorateur.py && mkdir -p "/data/Documents/Projets/Été/Juillet" /data/Musique && echo ok
+sh rm -rf /essai/disques; D=/essai/disques; mkdir -p $D/sys/block/sdz/sdz1 $D/dev/sdz1/Vacances; echo 1 > $D/sys/block/sdz/removable; echo 30000000 > $D/sys/block/sdz/sdz1/size; echo bonjour > "$D/dev/sdz1/note été.txt"; echo ok
+sh mkdir -p /mnt; mount -t tmpfs essai /mnt && echo mnt-pret
+ouvre fichiers
+wait 1
+shot 01-accueil
+key 29+38
+type /data/Documents
+key 28
+wait 0.8
+shot 02-documents
+# deplier Documents, puis Projets
+click 427 437
+wait 0.6
+shot 03-deplie
+# la cle : un clic la lit, ses dossiers se deplient
+sh mountpoint -q /mnt/usb-sdz1 && echo monte || echo pas-encore
+click 518 706
+wait 1
+sh echo monte:; grep -c " /mnt/usb-sdz1 " /proc/mounts; ls /mnt/usb-sdz1
+shot 04-cle
+# copier vers la cle
+key 29+38
+type /data/Documents
+key 28
+wait 0.6
+type projets
+key 29+46
+click 518 706
+wait 0.8
+key 29+47
+wait 2
+sh echo copie:; find /essai/disques/dev/sdz1 | sort
+# Ce PC, puis une deuxieme cle branchee a chaud
+click 480 642
+wait 0.8
+shot 05-cepc
+sh D=/essai/disques; mkdir -p $D/sys/block/sdy $D/dev/sdy; echo 1 > $D/sys/block/sdy/removable; echo 4000000 > $D/sys/block/sdy/size; echo ok
+wait 3
+shot 06-branchee
+sh rm -rf /essai/disques/sys/block/sdy; echo retiree
+wait 3
+shot 07-retiree
+# retour dans la cle puis ejection par le bouton du volet
+click 518 706
+wait 0.8
+click 586 706
+wait 1.5
+sh echo ejecte:; grep -c " /mnt/usb-sdz1 " /proc/mounts; ls /mnt; ls /essai/disques/dev/sdz1
+shot 08-ejecte

@@ -1,0 +1,42 @@
+sh python3 /essai/essai-explorateur.py && echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.6
+shot 02-details
+click 700 500
+wait 0.2
+rclick 700 500
+wait 0.4
+shot 03-contextuel
+key 1
+rclick 1300 760
+wait 0.3
+move 1210 560
+wait 0.4
+shot 04-contextuel-fond
+key 1
+click 800 287
+wait 0.4
+shot 05-trier
+key 1
+key 29+20
+wait 0.4
+click 480 642
+wait 0.5
+shot 06-onglets-cepc
+click 461 437
+wait 0.3
+click 455 287
+wait 0.4
+shot 07-nouveau
+key 1
+click 482 469
+wait 0.5
+click 908 287
+wait 0.3
+click 960 320
+wait 1.5
+shot 08-grandes-icones

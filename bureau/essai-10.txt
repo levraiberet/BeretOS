@@ -1,0 +1,65 @@
+# Tour du bureau : menu Demarrer, recherche, toutes les applications, alimentation, reglages rapides,
+# calendrier, fenetres, menus contextuels, theme clair, boite de dialogue (faux .exe depuis le Magasin)
+wait 1.5
+shot 01-bureau
+key 125
+wait 0.4
+shot 02-menu
+type fi
+wait 0.2
+shot 03-recherche
+key 1
+key 1
+wait 0.3
+key 125
+wait 0.4
+click 1166 463
+wait 0.2
+shot 04-menu-toutes
+click 1207 988
+wait 0.2
+shot 05-menu-arret
+key 1
+key 1
+click 1776 1056
+wait 0.4
+shot 06-reglages
+key 1
+click 1862 1056
+wait 0.4
+shot 07-calendrier
+key 1
+ouvre fichiers
+wait 0.4
+ouvre terminal
+wait 0.4
+ouvre calculatrice
+wait 1
+shot 08-fenetres
+rclick 200 700
+wait 0.3
+shot 09-clic-droit-bureau
+key 1
+rclick 960 281
+wait 0.3
+shot 10-clic-droit-titre
+key 1
+click 1776 1056
+wait 0.3
+click 1727 775
+wait 0.6
+key 1
+wait 0.3
+shot 11-clair
+key 125
+wait 0.4
+shot 12-clair-menu
+key 1
+ouvre systeme
+ouvre conteneurs
+ouvre journal
+ouvre editeur
+ouvre wifi
+ouvre magasin
+wait 1.5
+shot 13-plein

@@ -1,0 +1,419 @@
+#!/bin/sh
+# magasin liste|icones|installer <id>|annuler|retirer <id>|verifier|maj [id]|lancer <id> [fichiers] : applications installees a la demande sur le SSD.
+# Catalogue : usr/local/share/magasin/catalogue ; ses tailles et versions viennent de l'index signe (faire.py).
+# Elles vivent dans leurs propres racines (/data/magasin/alpine, et debian pour les programmes faits pour glibc) :
+# une mise a jour de BeretOS (logiciels.sqsh) ne les touche pas. Rien ne tourne hors des applications ouvertes.
+set -eu
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+M=${MAGASIN:-/data/magasin} S=/usr/local/share/magasin ICI=/usr/local/bin/magasin
+C=$S/catalogue
+champ() { awk -F'|' -v i="$1" -v n="$2" '$1 == i { print $n; exit }' $C; }
+source_de() { champ "$1" 5; }
+racine() { case $1 in deb) echo "${M:?}/debian";; net) echo "${M:?}/dotnet";; *) echo "${M:?}/alpine";; esac; }
+dire() { echo "@ $1 $2"; echo "$1 $2" > "$M/avancement"; } # le bureau relit ce fichier
+a_beret() { chown -h "$@" 2>/dev/null || [ -n "${MAGASIN_ESSAI:-}" ]; } # essais sans root : chown impossible
+# Dans un dossier du compte 1000, tout s'ecrit sous ce compte : root suivrait un lien pose par une application.
+b() { if [ -n "${MAGASIN_ESSAI:-}" ]; then "$@"; else chroot --userspec=1000:1000 --groups=1000 --skip-chdir / "$@"; fi; }
+curl() { command curl --proto =https --proto-redir =https --retry 3 "$@"; } # jamais en clair, meme redirige ; 503 passagers : on reessaie
+rate() { echo "! $1"; exit 1; }
+pourquoi() { # pourquoi <ce qui a echoue> : une raison claire tiree de la fin du journal
+	fin=$(tail -40 "$M/journal.log" 2>/dev/null)
+	if echo "$fin" | grep -qiE "temporary (error|failure)|could not resolve|network|timed out|unable to (fetch|connect)|failed to fetch|connection (refused|reset)|DNS"; then rate "$1 : les dépôts ne répondent pas. Vérifiez la connexion, puis réessayez."
+	elif echo "$fin" | grep -qi "no space left"; then rate "$1 : le disque est plein."
+	elif echo "$fin" | grep -qiE "untrusted|bad signature"; then rate "$1 : signature d'un paquet refusée."
+	elif echo "$fin" | grep -qiE "unable to (select|locate)|no such package"; then rate "$1 : un paquet manque dans les dépôts."
+	else rate "$1. Le détail est dans /data/magasin/journal.log."; fi
+}
+
+# --- entrer dans une racine (espace de montage a part, qui disparait avec le dernier programme) ---
+salle() { # salle <racine> <commande...> : appele sous unshare -m
+	R=${1:?}; shift
+	mount --rbind "$R" "$R"
+	for d in proc sys dev run tmp data root mnt/bulk; do mkdir -p "$R/$d" "/$d"; mount --rbind "/$d" "$R/$d"; done
+	for f in etc/resolv.conf etc/hosts etc/machine-id etc/asound.conf; do
+		[ -e "/$f" ] || continue
+		if [ -L "$R/$f" ]; then rm -- "${R:?}/${f:?}"; fi
+		touch "$R/$f"; mount --bind "/$f" "$R/$f"
+	done
+	if [ -d /usr/share/fonts/noto ]; then # symboles et ecritures du monde : une seule copie, celle des logiciels
+		mkdir -p "$R/usr/share/fonts/beretos"; mount --bind /usr/share/fonts/noto "$R/usr/share/fonts/beretos"
+	fi
+	mkdir -p "$R/usr/local/bin"; touch "$R$ICI"; mount --bind $ICI "$R$ICI" # ce script, pour l'etape suivante
+	mkdir -p "$R/mnt/ancien"
+	cd "$R" && pivot_root . mnt/ancien && umount -l /mnt/ancien && cd /
+	exec "$@"
+}
+dans() { R=$1; shift; unshare -m --propagation private sh $ICI _salle "$R" "$@"; }
+dans_root() { R=$1; shift; dans "$R" env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive ${MAGASIN_ESSAI:+LD_PRELOAD=/usr/lib/essai-chown.so} "$@"; }
+
+# --- racines --------------------------------------------------------------------------------------
+compte() { # le compte sans droits des applications, dans la racine $1
+	grep -q "^beret:" "$1/etc/passwd" || { echo "beret:x:1000:1000:beret:/data/maison:/bin/sh" >> "$1/etc/passwd"; echo "beret:x:1000:" >> "$1/etc/group"; }
+}
+apk_() { # apk_ <de> <a> <message> <arguments d'apk...>, dans la racine Alpine $AR (alpine, ou dotnet), avec l'avancement
+	[ -z "${MAGASIN_ESSAI:-}" ] || mkdir -p "$M/cache"
+	rm -f "${M:?}/avance"; mkfifo "$M/avance"
+	awk -F/ -v a="$1" -v b="$2" -v m="$3" -v f="$M/avancement" '$2 > 0 { p = a + int((b - a) * $1 / $2); if (p != d) { print "@ " p " " m; fflush(); print p " " m > f; close(f); d = p } }' < "$M/avance" &
+	shift 3
+	e=0
+	apk --root "${AR:-$M/alpine}" --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories --no-interactive ${MAGASIN_ESSAI:+--cache-dir $M/cache} --progress-fd 3 "$@" 3> "$M/avance" >> "$M/journal.log" 2>&1 || e=$?
+	wait; rm -f "${M:?}/avance"
+	return $e
+}
+presents() { # essais sans root seulement : apk y signale les proprietaires impossibles, on verifie les paquets
+	[ -n "${MAGASIN_ESSAI:-}" ] && for p in "$@"; do apk --root "${AR:-$M/alpine}" info -e "$p" > /dev/null 2>&1 || return 1; done
+}
+# Les jeux et programmes SDL chargent ces bibliotheques Wayland au lancement : sans elles, ils ne demarrent pas.
+SOCLE_WL="wayland-libs-client wayland-libs-cursor wayland-libs-egl libxkbcommon mesa-egl mesa-gles"
+base_apk() {
+	if [ -e "$M/alpine/.pret" ]; then
+		[ -e "$M/alpine/usr/lib/libwayland-egl.so.1" ] || apk_ 2 30 "Mise à niveau de la base" add $SOCLE_WL || presents $SOCLE_WL || pourquoi "Préparation impossible"
+		return 0
+	fi
+	dire 2 "Préparation des applications (une seule fois)"
+	mkdir -p "$M/alpine/etc/apk"
+	apk_ 2 30 "Préparation des applications (une seule fois)" add --initdb alpine-baselayout alpine-keys busybox apk-tools musl-utils setpriv lang \
+		mesa-dri-gallium font-dejavu font-inter font-noto-emoji adwaita-icon-theme alsa-lib dbus dbus-x11 xdg-utils \
+		wayland-libs-client wayland-libs-cursor wayland-libs-egl libxkbcommon mesa-egl mesa-gles || presents busybox setpriv dbus-x11 mesa-dri-gallium || rate "Préparation impossible (réseau ?)."
+	cp /etc/apk/repositories "$M/alpine/etc/apk/repositories"
+	compte "$M/alpine"
+	touch "$M/alpine/.pret"
+}
+# Le moteur .NET a sa petite racine (sans le bureau Linux) : « passerelle » y lance les programmes .NET dans son bac a sable.
+base_net() {
+	AR=$M/dotnet
+	mkdir -p "$AR/etc/apk"
+	if [ ! -e "$AR/.pret" ]; then
+		apk_ 2 25 "Préparation de .NET (une seule fois)" add --initdb alpine-baselayout alpine-keys busybox musl-utils || presents busybox || rate "Préparation impossible (réseau ?)."
+		cp /etc/apk/repositories "$AR/etc/apk/repositories"
+	fi
+	mkdir -p "$AR/.ancien" "$AR/mnt" "$AR/data" # passerelle y pose les dossiers du systeme
+	touch "$AR/etc/resolv.conf" "$AR/etc/hosts"
+	touch "$AR/.pret"
+}
+francise() { # boutons en francais dans les fenetres .NET (voir francais.cs) ; sans effet sur les consoles
+	d=$M/dotnet/usr/lib/mono/gac/System.Windows.Forms
+	[ -d "$d" ] && [ -e "$M/dotnet/usr/bin/mcs" ] || return 0
+	cp "$S/francais.cs" "$M/dotnet/var/francais.cs"
+	dans "$M/dotnet" env -i PATH=/usr/bin:/bin HOME=/tmp sh -c 'mcs -nologo -out:/var/francais.exe -r:$(ls -d /usr/lib/mono/gac/Mono.Cecil/0.11*)/Mono.Cecil.dll /var/francais.cs && for f in /usr/lib/mono/gac/System.Windows.Forms/*/System.Windows.Forms.dll; do mono /var/francais.exe "$f"; done' >> "$M/journal.log" 2>&1 ||
+		echo "Boites de dialogue .NET non traduites." >> "$M/journal.log"
+}
+allege() { # la racine .NET : sans les assemblies de compilation de Mono (100 Mo), et Mesa/LLVM (230 Mo) en liens vers
+	# ceux de la racine Alpine quand ils sont identiques. apk remplace un fichier par un autre : le lien ne propage rien.
+	rm -rf "${M:?}"/dotnet/usr/lib/mono/*-api
+	for f in "$M"/dotnet/usr/lib/libLLVM* "$M"/dotnet/usr/lib/libgallium* "$M"/dotnet/usr/lib/libSPIRV*; do
+		g=$M/alpine${f#"$M/dotnet"}
+		[ -f "$f" ] && [ ! -h "$f" ] && [ -f "$g" ] && [ ! "$f" -ef "$g" ] && cmp -s "$f" "$g" && ln -f "$g" "$f"
+	done
+	return 0
+}
+apt_() { # apt_ <de> <a> <message> <arguments d'apt-get...>, dans la racine Debian, avec l'avancement
+	a=$1 b=$2 m=$3; shift 3
+	rm -f "${M:?}/code"
+	{ dans_root "$M/debian" apt-get -y -o APT::Status-Fd=3 -o Dpkg::Use-Pty=0 "$@" 3>&1 >> "$M/journal.log" 2>&1 || echo $? > "$M/code"; } |
+		awk -F: -v a="$a" -v b="$b" -v m="$m" -v f="$M/avancement" '/^(dl|pm)status:/ { p = a + int((b - a) * ($1 == "dlstatus" ? $3 / 2 : 50 + $3 / 2) / 100); if (p != d) { print "@ " p " " m; fflush(); print p " " m > f; close(f); d = p } }'
+	e=$(cat "$M/code" 2>/dev/null || echo 0); rm -f "${M:?}/code"
+	return "$e"
+}
+cle() { # cle d'un depot, prise chez l'editeur
+	mkdir -p "$M/debian/usr/share/keyrings"
+	curl -sSfL "$2" -o "$M/debian/usr/share/keyrings/$1" || rate "Clé du dépôt introuvable (réseau ?)."
+}
+base_deb() {
+	[ -e "$M/debian/.pret" ] && return 0
+	dire 2 "Préparation de la compatibilité (une seule fois)"
+	mkdir -p "$M/debian"
+	[ -e "$M/debian/etc/debian_version" ] || python3 -I $S/debian.py "$M/debian" >> "$M/journal.log" 2>&1 || rate "Téléchargement de Debian impossible."
+	printf 'APT::Sandbox::User "root";\nAPT::Install-Recommends "false";\n' > "$M/debian/etc/apt/apt.conf.d/99beretos"
+	[ -z "${MAGASIN_ESSAI:-}" ] || cp "$MAGASIN_ESSAI" "$M/debian/usr/lib/essai-chown.so"
+	apt_ 5 10 "Préparation de la compatibilité" update || rate "Liste des paquets Debian illisible."
+	apt_ 10 30 "Préparation de la compatibilité" install ca-certificates locales libasound2t64 libpulse0 libgtk-3-0t64 libnss3 libgbm1 libsecret-1-0 \
+		fonts-dejavu-core fonts-noto-color-emoji fonts-inter adwaita-icon-theme xdg-utils dbus-x11 || rate "Installation de la base impossible."
+	echo 'fr_FR.UTF-8 UTF-8' > "$M/debian/etc/locale.gen"
+	dans_root "$M/debian" locale-gen >> "$M/journal.log" 2>&1
+	compte "$M/debian"
+	touch "$M/debian/.pret"
+}
+depot() { # depot <id> : ce qu'il faut a apt pour trouver le paquet, avec sa signature
+	L=$M/debian/etc/apt/sources.list.d
+	case $1 in
+	vscode)
+		cle microsoft.asc https://packages.microsoft.com/keys/microsoft.asc
+		echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.asc] https://packages.microsoft.com/repos/code stable main' > "$L/beretos-vscode.list"
+		echo 'code code/add-microsoft-repo boolean false' | dans_root "$M/debian" debconf-set-selections
+		apt_ 30 32 "Lecture du dépôt Microsoft" update || rate "Dépôt Microsoft injoignable.";;
+	spotify)
+		u=$(curl -sSf https://www.spotify.com/us/download/linux/ | grep -o 'https://download.spotify.com/debian/pubkey_[0-9A-F]*\.asc' | head -1)
+		cle spotify.asc "$u"
+		echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/spotify.asc] https://repository.spotify.com stable non-free' > "$L/beretos-spotify.list"
+		apt_ 30 32 "Lecture du dépôt Spotify" update || rate "Dépôt Spotify injoignable.";;
+	esac
+}
+paquet() { # paquet .deb hors depot (Discord, Obsidian) ; faux pour les autres
+	somme=
+	case $1 in
+	discord) u="https://discord.com/api/download?platform=linux&format=deb";;
+	obsidian)
+		u=$(curl -sSf https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest | python3 -I -c 'import json,sys; a=next(a for a in json.load(sys.stdin)["assets"] if a["name"].endswith("amd64.deb")); print(a["browser_download_url"], a["digest"].removeprefix("sha256:"))') || rate "Version d'Obsidian introuvable."
+		somme=${u#* } u=${u% *};;
+	*) return 1;;
+	esac
+	dire 32 "Téléchargement"
+	curl -sSfL "$u" -o "$M/debian/var/cache/magasin.deb" || rate "Téléchargement impossible."
+	[ -z "$somme" ] || echo "$somme  $M/debian/var/cache/magasin.deb" | sha256sum -c > /dev/null 2>&1 || { rm -f "${M:?}/debian/var/cache/magasin.deb"; rate "Fichier abîmé ou modifié : installation refusée."; }
+}
+
+# --- annulation : l'installation et tout ce qu'elle a lance s'arretent ; la prochaine reprend proprement ---
+descendants() {
+	for s in /proc/[0-9]*/stat; do
+		read -r l 2>/dev/null < "$s" || continue
+		set -- "$1" ${l%% *} ${l##*) }
+		if [ "$4" = "$1" ]; then (descendants "$2"); echo "$2"; fi
+	done
+}
+annuler() {
+	p=$(cat "$M/pid" 2>/dev/null) || return 0
+	[ -d "/proc/$p" ] || return 0
+	grep -q magasin "/proc/$p/cmdline" || return 0 # numero repris par un autre programme
+	tous=$(descendants "$p"; echo "$p")
+	kill $tous 2>/dev/null || true
+	rm -f "${M:?}/pid"
+}
+
+# --- menu du bureau : un fichier .desktop et l'icone toute prete par application ----------------
+inscrire() {
+	id=$1 R=$(racine "$(source_de "$1")")
+	mkdir -p "$M/applis"
+	cache=; [ "$(source_de $id)" != net ] || cache='NoDisplay=true\n' # un composant ne se lance pas
+	printf "[Desktop Entry]\n${cache}"'Type=Application\nName=%s\nComment=%s\nExec=atelier magasin lancer %s\nStartupWMClass=%s\nKeywords=%s\n' \
+		"$(champ $id 2)" "$(champ $id 11)" "$id" "$(champ $id 8)" "$(champ $id 12)" > "$M/applis/$id.desktop"
+	rm -f "${M:?}/applis/${id:?}.bico"
+	for i in $(champ $id 9); do
+		[ -s "$R$i" ] && python3 -I $S/icone.py "$R$i" "$M/applis/$id.bico" >> "$M/journal.log" 2>&1 && break
+	done
+	[ -s "$M/applis/$id.bico" ] || [ ! -s "$S/icones/$id.svg" ] || python3 -I $S/icone.py "$S/icones/$id.svg" "$M/applis/$id.bico" >> "$M/journal.log" 2>&1 || true
+	touch "$M/applis"
+}
+installe() { [ -e "$M/applis/$1.desktop" ]; }
+
+installer() {
+	id=$1; [ -n "$(champ "$id" 2)" ] || rate "Application inconnue."
+	mkdir -p "$M"; : > "$M/journal.log"; echo $$ > "$M/pid"
+	libre=$(df -Pm "$M" | awk 'NR == 2 { print $4 }')
+	besoin=$(($(champ $id 10) + 300)) # marge : telechargement et index
+	if [ "$(source_de $id)" = apk ] && [ ! -e "$M/alpine/.pret" ]; then besoin=$((besoin + 390)); fi # la base commune (.NET n'en a pas)
+	[ "$libre" -gt "$besoin" ] || rate "Pas assez de place : il faut environ $besoin Mo, il en reste $libre."
+	if [ "$(source_de $id)" = net ]; then
+		base_net
+		apk_ 25 92 "Téléchargement et installation" -U add $(champ $id 6) || presents $(champ $id 6) || pourquoi "Installation impossible"
+		francise; allege
+	elif [ "$(source_de $id)" = apk ]; then
+		base_apk
+		apk_ 30 92 "Téléchargement et installation" -U add $(champ $id 6) || presents $(champ $id 6) || pourquoi "Installation impossible"
+		allege
+	else
+		base_deb
+		dans_root "$M/debian" dpkg --configure -a >> "$M/journal.log" 2>&1 || true # reste d'une installation annulee
+		depot $id
+		if paquet $id; then
+			plus=
+			# Discord Phoenix, propose dans Discord meme : Vulkan pour dessiner, GStreamer pour les videos, trousseau pour la connexion.
+			[ $id != discord ] || plus="libvulkan1 mesa-vulkan-drivers libegl1 libxkbcommon-x11-0 libva2 libva-drm2 libpipewire-0.3-0t64 intel-media-va-driver \
+				gnome-keyring gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-alsa gstreamer1.0-gl"
+			apt_ 45 80 "Installation" install /var/cache/magasin.deb $plus || pourquoi "Installation impossible"
+			rm -f "${M:?}/debian/var/cache/magasin.deb"
+		else apt_ 32 80 "Installation" install $(champ $id 6) || pourquoi "Installation impossible"; fi
+		[ $id != vscode ] || preparer_vscode
+		dans_root "$M/debian" apt-get clean
+	fi
+	dire 96 "Ajout au menu"; inscrire $id; rm -f "${M:?}/pid"; dire 100 "Installé"
+}
+preparer_vscode() { # outils de developpement, francais, reglages sobres pour un rendu sans GPU
+	apt_ 80 90 "Outils : gcc, python, git" install build-essential gdb cmake git python3 python3-venv python3-pip openssh-client || rate "Outils impossibles à installer."
+	dire 91 "Français et réglages"
+	h=/data/maison
+	mkdir -p $h; a_beret 1000:1000 $h
+	b mkdir -p $h/.config/Code/User $h/.vscode
+	[ -e $h/.config/Code/User/settings.json ] || b cp $S/vscode.json $h/.config/Code/User/settings.json
+	[ -e $h/.vscode/argv.json ] || echo '{ "locale": "fr", "password-store": "basic" }' | b tee $h/.vscode/argv.json > /dev/null
+	dans "$M/debian" sh $ICI _comme /usr/share/code/bin/code --install-extension ms-ceintl.vscode-language-pack-fr >> "$M/journal.log" 2>&1 &&
+		b python3 -I $S/francais.py $h 2>> "$M/journal.log" || echo "Français non installé (extension injoignable)." >> "$M/journal.log"
+}
+retirer() {
+	id=$1; installe "$id" || return 0
+	: > "$M/journal.log"
+	dire 10 "Désinstallation"
+	s=$(source_de $id)
+	if [ $s != deb ]; then
+		[ $s != net ] || AR=$M/dotnet
+		# Un paquet qu'une autre application installee demande aussi reste en place.
+		garde=" "
+		for a in "$M"/applis/*.desktop; do
+			[ -e "$a" ] || continue
+			a=${a##*/}; a=${a%.desktop}
+			[ "$a" = "$id" ] || [ "$(source_de "$a")" != $s ] || garde="$garde$(champ "$a" 6) "
+		done
+		oter=
+		for p in $(champ $id 6); do case $garde in *" $p "*) ;; *) oter="$oter $p";; esac; done
+		[ -z "$oter" ] || apk_ 10 90 "Désinstallation" del $oter || [ -n "${MAGASIN_ESSAI:-}" ] || rate "Désinstallation impossible."
+	else apt_ 10 90 "Désinstallation" purge --autoremove $(champ $id 6) || rate "Désinstallation impossible."; fi
+	rm -f "${M:?}/applis/${id:?}.desktop" "${M:?}/applis/${id:?}.bico"
+	oublier "$id"
+	touch "$M/applis"
+	# Plus rien dans une racine : elle part aussi. Les reglages et documents restent dans /data/maison.
+	for s in apk deb net; do
+		reste=
+		for a in "$M"/applis/*.desktop; do
+			[ -e "$a" ] || continue
+			a=${a##*/}; [ "$(source_de "${a%.desktop}")" = $s ] && reste=1
+		done
+		[ -n "$reste" ] || { r=$(racine $s); rm -rf --one-file-system -- "${r:?}"; }
+	done
+	dire 100 "Désinstallé"
+}
+# --- mises a jour : "verifier" note dans $M/majs les applications installees qui en ont une ---------
+oublier() { [ -e "$M/majs" ] && { grep -vx "$1" "$M/majs" > "$M/majs.new" || true; mv "$M/majs.new" "$M/majs"; }; return 0; }
+apk_lire() { apk --root "${AR:-$M/alpine}" --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories ${MAGASIN_ESSAI:+--cache-dir $M/cache} "$@"; }
+verifier() {
+	mkdir -p "$M"; : > "$M/journal.log"; : > "$M/majs.new"
+	vieux=
+	if [ -e "$M/alpine/.pret" ]; then
+		apk_lire update >> "$M/journal.log" 2>&1 || pourquoi "Recherche de mises à jour impossible"
+		vieux=" $(apk_lire version -l '<' 2>> "$M/journal.log" | awk '$2 == "<" { sub(/-[^-]+-r[0-9]+$/, "", $1); printf "%s ", $1 }') "
+	fi
+	vieux_net=
+	if [ -e "$M/dotnet/.pret" ]; then
+		AR=$M/dotnet
+		apk_lire update >> "$M/journal.log" 2>&1 || pourquoi "Recherche de mises à jour impossible"
+		vieux_net=" $(apk_lire version -l '<' 2>> "$M/journal.log" | awk '$2 == "<" { sub(/-[^-]+-r[0-9]+$/, "", $1); printf "%s ", $1 }') "
+		AR=
+	fi
+	[ ! -e "$M/debian/.pret" ] || apt_ 0 100 "Recherche de mises à jour" update || pourquoi "Recherche de mises à jour impossible"
+	for a in "$M"/applis/*.desktop; do
+		[ -e "$a" ] || continue
+		a=${a##*/}; a=${a%.desktop}
+		s=$(source_de $a)
+		if [ $s != deb ]; then
+			v=$vieux; [ $s != net ] || v=$vieux_net
+			for p in $(champ $a 6); do case $v in *" $p "*) echo "$a" >> "$M/majs.new"; break;; esac; done
+		else
+			case $a in discord|obsidian) continue;; esac # hors depot : "Tout mettre a jour" reprend le dernier paquet
+			if dans_root "$M/debian" apt-get -s install --only-upgrade $(champ $a 6) 2>/dev/null | grep -q "^Inst "; then echo "$a" >> "$M/majs.new"; fi
+		fi
+	done
+	mv "$M/majs.new" "$M/majs"; rm -f "${M:?}/avancement"
+}
+maj() { # maj [id] : une application et ce qu'elle demande, ou tout
+	un=${1:-}
+	mkdir -p "$M"; : > "$M/journal.log"; echo $$ > "$M/pid"
+	if [ -n "$un" ]; then
+		installe "$un" || rate "Pas installée."
+		dire 2 "Mise à jour"
+		[ "$(source_de $un)" != net ] || AR=$M/dotnet
+		if [ "$(source_de $un)" != deb ]; then apk_ 5 92 "Mise à jour" -U add -u $(champ $un 6) || presents $(champ $un 6) || pourquoi "Mise à jour impossible"
+		else
+			apt_ 5 20 "Mise à jour" update || pourquoi "Mise à jour impossible"
+			if paquet $un; then apt_ 45 92 "Mise à jour" install /var/cache/magasin.deb || pourquoi "Mise à jour impossible"; rm -f "${M:?}/debian/var/cache/magasin.deb"
+			else apt_ 20 92 "Mise à jour" install --only-upgrade $(champ $un 6) || pourquoi "Mise à jour impossible"; fi
+		fi
+		[ "$(source_de $un)" != net ] || francise
+		[ "$(source_de $un)" = deb ] || allege
+		inscrire "$un"; oublier "$un"; rm -f "${M:?}/pid"; dire 100 "À jour"
+		return 0
+	fi
+	if [ -e "$M/alpine/.pret" ]; then apk_ 0 50 "Mise à jour" -U upgrade || [ -n "${MAGASIN_ESSAI:-}" ] || pourquoi "Mise à jour impossible"; fi
+	if [ -e "$M/dotnet/.pret" ]; then
+		AR=$M/dotnet
+		apk_ 45 50 "Mise à jour de .NET" -U upgrade || [ -n "${MAGASIN_ESSAI:-}" ] || pourquoi "Mise à jour impossible"
+		francise; allege; AR=
+	fi
+	if [ -e "$M/debian/.pret" ]; then
+		apt_ 50 55 "Mise à jour" update || pourquoi "Mise à jour impossible"
+		apt_ 55 90 "Mise à jour" upgrade || pourquoi "Mise à jour impossible"
+		for id in discord obsidian; do # hors depot : on reprend le dernier paquet
+			installe $id || continue
+			paquet $id && apt_ 90 95 "Mise à jour" install /var/cache/magasin.deb
+			rm -f "${M:?}/debian/var/cache/magasin.deb"
+		done
+		dans_root "$M/debian" apt-get clean
+	fi
+	for a in "$M"/applis/*.desktop; do [ -e "$a" ] || continue; a=${a##*/}; inscrire "${a%.desktop}"; done
+	: > "$M/majs"; rm -f "${M:?}/pid"
+	dire 100 "À jour"
+}
+icones() { # celles du catalogue (Papirus), pretes pour le bureau avant toute installation
+	mkdir -p "$M/icones" 2>/dev/null || return 0
+	set --
+	for i in $S/icones/*.svg; do
+		n=${i##*/}; n=$M/icones/${n%.svg}.bico
+		[ -s "$n" ] && [ ! "$i" -nt "$n" ] || set -- "$@" "$i" "$n"
+	done
+	[ $# = 0 ] || python3 -I $S/icone.py "$@" > /dev/null 2>&1 || true
+}
+liste() { # id, etat, nom, remplace, categorie, Mo, description, app_id, mots, editeur, licence, telechargement, version, source
+	majs=" $(cat "$M/majs" 2>/dev/null | tr '\n' ' ') "
+	while IFS='|' read -r id nom rem cat src paq cmd appid ico mo des mots ed lic dl ver; do
+		case $id in \#*|'') continue;; esac
+		e=absent
+		if installe "$id"; then e=installe; case $majs in *" $id "*) e=maj;; esac; fi
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" $e "$nom" "$rem" "$cat" "$mo" "$des" "$appid" "$mots" "$ed" "$lic" "$dl" "$ver" "$src"
+	done < $C
+}
+
+# --- lancement ----------------------------------------------------------------------------------
+comme() { # sous le compte 1000, sans droits : meme environnement graphique que Firefox
+	export HOME=/data/maison USER=beret LOGNAME=beret SHELL=/bin/bash LANG=fr_FR.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin
+	export XDG_RUNTIME_DIR=/tmp/appli WAYLAND_DISPLAY=/run/beretos/wl/wayland-0 XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland \
+		QT_QPA_PLATFORM=wayland NO_AT_BRIDGE=1 ELECTRON_OZONE_PLATFORM_HINT=wayland SDL_VIDEODRIVER=wayland SDL_VIDEO_DRIVER=wayland
+	unset DOSSIER LD_PRELOAD
+	cd $HOME
+	[ -z "${MAGASIN_ESSAI:-}" ] || exec unshare -U --map-user=1000 --map-group=1000 "$@" # essais sans root
+	g=1000
+	for f in /dev/snd/*; do [ -e "$f" ] && g="$g,$(stat -c %g "$f")" && break; done
+	exec setpriv --reuid=1000 --regid=1000 --groups="$g" "$@"
+}
+lancer() {
+	id=$1; shift
+	installe "$id" || rate "Pas installée."
+	h=/data/maison
+	mkdir -p $h /tmp/appli /data/Téléchargements
+	a_beret 1000:1000 $h /tmp/appli /data/Téléchargements
+	b mkdir -p $h/.config/gtk-3.0
+	sombre=1; grep -q theme=clair /data/beretos/bureau.conf 2>/dev/null && sombre=0
+	[ $sombre = 0 ] || export ADW_DEBUG_COLOR_SCHEME=prefer-dark # libadwaita ignore settings.ini et n'a pas de portail ici
+	printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\ngtk-cursor-theme-name=Adwaita\ngtk-cursor-theme-size=24\n' $sombre | b tee $h/.config/gtk-3.0/settings.ini > /dev/null
+	b chmod 700 /tmp/appli
+	# Ce qu'on ouvre depuis l'explorateur (lance en root) doit etre modifiable par l'application.
+	for f in "$@"; do
+		f=$(realpath -q "$f" || true)
+		case $f in
+		/data/containers*|/data/logiciels*|/data/beretos*|/data/magasin*) ;;
+		/data/*|/root/*) [ "$(stat -c %u "$f")" = 1000 ] || a_beret -R 1000:1000 "$f";;
+		esac
+	done
+	cmd=$(champ "$id" 7)
+	case $id in
+	vscode|discord|spotify|obsidian|chromium) # Chromium : Wayland, sans GPU, sans trousseau ; son bac a sable reste actif
+		cmd="$cmd --ozone-platform=wayland --disable-gpu --password-store=basic";;
+	esac
+	# Trousseau ouvert d'office (mot de passe vide) : Discord y garde la connexion, dans /data/maison, lisible du seul compte 1000.
+	[ $id != discord ] || set -- sh -c 'command -v gnome-keyring-daemon > /dev/null && echo | gnome-keyring-daemon --unlock --components=secrets > /dev/null 2>&1; exec "$@"' sh $cmd "$@"
+	[ $id != discord ] || cmd=
+	exec unshare -m --propagation private sh $ICI _salle "$(racine "$(source_de "$id")")" sh $ICI _comme \
+		sh -c 'command -v dbus-run-session >/dev/null && exec dbus-run-session -- "$@"; exec "$@"' sh $cmd "$@"
+}
+
+a=${1:-liste}; [ $# -gt 0 ] && shift
+case $a in
+_salle) salle "$@";;
+_comme) comme "$@";;
+liste) liste;;
+installer) installer "$1";;
+retirer) retirer "$1";;
+annuler) annuler;;
+maj) maj "$@";;
+verifier) verifier;;
+icones) icones;;
+lancer) lancer "$@";;
+*) echo "usage : magasin liste|icones|installer <id>|annuler|retirer <id>|verifier|maj [id]|lancer <id> [fichiers]" >&2; exit 2;;
+esac

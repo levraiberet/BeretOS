@@ -1,0 +1,37 @@
+#!/bin/sh
+# beretos-veille maintenant [secondes] | auto <minutes> | non | etat : veille en memoire quand le NUC ne sert a rien.
+# Reveil : paquet magique par le cable (nuc.py), bouton, ou horloge si un nombre de secondes est donne.
+. /usr/lib/beretos/common.sh
+C=/data/beretos/veille A=/sys/class/rtc/rtc0/wakealarm
+occupe() { # vrai si quelqu'un ou quelque chose s'en sert
+	[ -e /run/beretos/affichage-coupe ] || return 0 # bureau allume
+	netstat -tn 2>/dev/null | grep ESTABLISHED | awk '{print $4}' | grep -q ':22$' && return 0
+	pidof conmon > /dev/null && return 0 # conteneur en marche
+	pidof podman > /dev/null && return 0
+	[ -n "$(beretos-maj etat 2>/dev/null | grep nouvelle)" ] && return 0
+	awk '{exit !($1 > 0.30)}' /proc/loadavg
+}
+dormir() {
+	grep -qw mem /sys/power/state || { echo "Ce noyau ne sait pas dormir." >&2; return 1; }
+	echo enabled > /sys/class/net/eth0/device/power/wakeup || return 1 # sans reveil par le cable, on ne dort pas
+	echo 0 > $A; [ -z "${1:-}" ] || echo "+$1" > $A
+	sync; log "veille"
+	echo mem > /sys/power/state; r=$?
+	echo 0 > $A 2>/dev/null
+	log "reveil (code $r)"; return $r
+}
+case ${1:-etat} in
+maintenant) (sleep 1; dormir "${2:-}") < /dev/null > /dev/null 2>&1 &;;
+auto) case ${2:-} in ''|*[!0-9]*|0) echo "minutes ?" >&2; exit 2;; esac; mkdir -p /data/beretos; echo "$2" > $C; echo "Veille apres $2 min sans rien faire, affichage coupe.";;
+non) rm -f $C; echo "Veille automatique arretee.";;
+garde) # service lance au demarrage
+	n=0
+	while sleep 30; do
+		m=$(cat $C 2>/dev/null) || { n=0; continue; }
+		if occupe; then n=0; continue; fi
+		n=$((n + 1))
+		[ $n -lt $((m * 2)) ] || { dormir; n=0; }
+	done;;
+etat) echo "automatique : $(cat $C 2>/dev/null || echo non) ; noyau : $(cat /sys/power/state) $(cat /sys/power/mem_sleep 2>/dev/null) ; cable : $(cat /sys/class/net/eth0/device/power/wakeup 2>/dev/null)"; dmesg | grep -E "beretos: (veille|reveil)" | tail -4;;
+*) echo "usage : beretos-veille maintenant [secondes]|auto <minutes>|non|etat" >&2; exit 2;;
+esac

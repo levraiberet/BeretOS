@@ -1,0 +1,121 @@
+sh python3 /essai/essai-explorateur.py && echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+# rectangle de selection depuis le vide
+move 1485 640
+down
+move 1200 560
+move 700 430
+wait 0.3
+shot 01-rectangle
+up
+wait 0.2
+# Ctrl+clic et Maj+clic
+click 700 420
+kdown 29
+click 700 484
+kup 29
+kdown 42
+click 700 580
+kup 42
+wait 0.2
+shot 02-multi
+# glisser deux fichiers sur un dossier
+click 700 580
+kdown 29
+click 700 612
+kup 29
+move 700 612
+down
+move 720 500
+move 700 390
+wait 0.3
+shot 03-glisser
+up
+wait 1
+sh echo dans Sauvegardes; ls /data/Téléchargements/Sauvegardes
+key 29+17
+wait 0.8
+sh echo annule; ls /data/Téléchargements/Sauvegardes; ls /data/Téléchargements | grep -E "installeur|Notes"
+# glisser avec Ctrl sur le volet : copie
+wait 0.8
+move 700 580
+down
+kdown 29
+move 600 500
+move 500 437
+wait 0.3
+shot 04-copie-volet
+up
+kup 29
+wait 1
+sh echo documents; ls /data/Documents; ls /data/Téléchargements | grep -c installeur
+# nouveau dossier par le clavier, renommer plusieurs
+key 29+42+49
+wait 0.4
+type Mes photos
+key 28
+wait 0.5
+sh ls -d /data/Téléchargements/*/
+type photo
+key 42+108
+key 60
+wait 0.2
+type vacances
+key 28
+wait 0.5
+sh ls /data/Téléchargements | grep -i vacances
+# suppression definitive
+wait 1.5
+type chanson
+key 42+111
+wait 0.4
+shot 05-confirmer
+key 28
+wait 0.8
+sh echo supprime; ls /data/Téléchargements | grep -c chanson; ls /data/.corbeille/files
+# ouvrir avec
+rclick 700 516
+wait 0.3
+move 1180 700
+wait 0.2
+shot 06-menu
+key 108
+key 108
+key 108
+key 106
+wait 0.3
+shot 07-ouvrir-avec
+key 1
+key 1
+# proprietes d'un dossier
+click 700 356
+key 56+28
+wait 1
+shot 08-proprietes
+key 1
+# recherche
+key 29+33
+type liste
+wait 0.3
+shot 09-filtre
+key 28
+wait 1.2
+shot 10-recherche
+key 1
+# liste, fenetre etroite
+click 884 287
+wait 0.3
+click 1000 352
+wait 0.4
+shot 11-liste
+move 1508 844
+down
+move 1000 700
+up
+wait 0.3
+shot 12-etroit

@@ -1,0 +1,47 @@
+sh python3 /essai/essai-explorateur.py && echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Images
+key 28
+wait 0.5
+click 1483 831
+wait 1.2
+# Photos par double-clic sur la deuxieme image
+click 804 365
+click 804 365
+wait 1.2
+shot 01-photos
+key 106
+wait 0.8
+shot 02-suivante
+key 19
+key 13
+key 13
+wait 0.5
+shot 03-pivote-zoom
+move 900 500
+down
+move 700 420
+up
+wait 0.3
+key 11
+key 33
+wait 0.8
+shot 04-plein-ecran
+key 106
+wait 0.8
+shot 05-plein-suivante
+key 1
+wait 0.5
+key 111
+wait 1
+shot 06-supprimee
+sh ls /data/Images /data/.corbeille/files
+key 56+28
+wait 0.8
+shot 07-infos
+key 1
+key 56+62
+wait 0.5
+sh echo ferme

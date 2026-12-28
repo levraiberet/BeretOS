@@ -1,0 +1,15 @@
+# Vraie application : MAG=<racines de essai-boutique-reel.sh> bash essai.sh essai-boutique-lancer.txt <dossier>
+# Une seule application installee : Bibliotheque, Ouvrir, capture, memoire (PSS), puis on arrete ce qu'on a lance.
+sh atelier magasin icones
+wait 1
+ouvre magasin
+wait 4
+click 418 860
+wait 2
+click 1388 417
+wait 25
+shot 01-appli
+sh atelier mesure
+wait 5
+sh tail -15 /essai/lancer.log
+sh atelier fin

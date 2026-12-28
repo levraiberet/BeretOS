@@ -1,0 +1,27 @@
+#!/bin/sh
+# archive extraire <fichier> <dossier vide a creer> | archive zip <fichier.zip> <dossier> <noms...>
+# Une archive vient souvent d'Internet : elle est lue sous le compte 1000, jamais en root. bsdtar refuse les chemins qui sortent du dossier.
+set -u
+b() { [ "$(id -u)" = 0 ] || { "$@"; return; }; chroot --userspec=1000:1000 --groups=1000 --skip-chdir / "$@"; }
+case ${1:-} in
+extraire)
+	f=$2 d=$3
+	mkdir -- "$d" || exit 1
+	[ "$(id -u)" != 0 ] || chown -h 1000:1000 -- "$d"
+	exec 5< "$f" || exit 1 # ouvert ici : le compte 1000 n'a pas toujours le droit de traverser le dossier
+	cd -- "$d" || exit 1
+	case $(printf %s "$f" | tr A-Z a-z) in
+	*.tar.*|*.tgz|*.tbz2|*.txz) ;;
+	*.gz|*.xz|*.bz2|*.zst) n=${f##*/}; b bsdcat <&5 | b tee -- "${n%.*}" > /dev/null; [ -s "${n%.*}" ]; exit;;
+	esac
+	m=$(b bsdtar -xf - --no-same-owner --no-same-permissions <&5 2>&1) && exit 0
+	case $m in *assphrase*|*ncrypt*) echo "Archive protégée par un mot de passe : pas encore prise en charge."; exit 1;; esac
+	# Certains formats demandent de se deplacer dans le fichier : lecture directe, puis 7-Zip.
+	b find . -mindepth 1 -delete
+	b bsdtar -xf "$f" --no-same-owner --no-same-permissions 2>/dev/null && exit 0
+	b find . -mindepth 1 -delete
+	b 7z x -y -p -bd -snld- "$f" > /dev/null 2>&1 || b 7z x -y -p -bd "$f" > /dev/null 2>&1 && exit 0
+	echo "Archive abîmée ou format inconnu."; exit 1;;
+zip) z=$2 d=$3; shift 3; cd -- "$d" && exec bsdtar -a -cf "$z" -- "$@";;
+*) exit 2;;
+esac

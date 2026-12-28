@@ -1,0 +1,13 @@
+wait 1
+ouvre parametres
+wait 1
+shot 1-param
+key 125+15
+key 42+29+1
+wait 3
+shot 2-taches
+ouvre fichiers
+wait 1
+click 960 500 droit
+wait 1
+shot 3-menu

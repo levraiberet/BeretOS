@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$1" = etat ] && { echo nouvelle=beretos-0.6.1; echo precedente=0.6-202612250401; exit; }
+sleep 0.3; echo "pret : redemarrer pour essayer"

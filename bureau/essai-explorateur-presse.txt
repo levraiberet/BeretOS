@@ -1,0 +1,45 @@
+# presse-papiers de fichiers : Explorateur vers application Wayland et retour ; chemins hostiles refuses
+sh python3 /essai/essai-explorateur.py && cd /tmp && X=/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml && wayland-scanner client-header $X xdg-shell-c.h && wayland-scanner private-code $X xdg-shell-c.c && gcc -O1 -Wall -o /tmp/essai-presse essai-presse.c xdg-shell-c.c -lwayland-client && echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+type notes
+key 29+46
+wait 0.3
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 timeout 8 /tmp/essai-presse lire
+wait 0.8
+key 29+45
+wait 0.3
+shot 01-coupe
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 timeout 8 /tmp/essai-presse lire
+wait 0.8
+# une application copie des fichiers, l'Explorateur les colle
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 setsid timeout 6 /tmp/essai-presse copier text/uri-list 'file:///data/T%C3%A9l%C3%A9chargements/page.html\nfile:///data/T%C3%A9l%C3%A9chargements/photo%202.txt\n' > /dev/null 2>&1 & echo lance
+wait 8
+key 29+38
+type /data/Documents
+key 28
+wait 0.5
+key 29+47
+wait 1
+shot 02-colle-application
+sh echo documents:; ls /data/Documents
+# « couper » a la GNOME
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 setsid timeout 6 /tmp/essai-presse copier x-special/gnome-copied-files 'cut\nfile:///data/Documents/page.html' > /dev/null 2>&1 & echo lance
+wait 8
+key 29+38
+type /data/Bureau
+key 28
+wait 0.5
+key 29+47
+wait 1
+sh echo coupe:; ls /data/Documents /data/Bureau
+# adresses hostiles : rien ne doit etre copie
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 setsid timeout 6 /tmp/essai-presse copier text/uri-list 'file:///etc/passwd\nfile:///data/../etc/passwd\nfile:///data/%2e%2e/etc/passwd\nfile://ailleurs/data/x\nhttp://exemple.test/a\n' > /dev/null 2>&1 & echo lance
+wait 8
+key 29+47
+wait 1
+sh echo hostile:; ls /data/Bureau

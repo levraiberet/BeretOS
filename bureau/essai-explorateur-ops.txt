@@ -1,0 +1,83 @@
+sh python3 /essai/essai-explorateur.py && echo ok
+sh echo ancien > /data/Documents/a.txt; echo nouveau contenu > /data/Téléchargements/a.txt; echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+# copier / coller sur place
+type notes
+key 29+46
+key 29+47
+wait 0.8
+sh ls /data/Téléchargements | grep Notes
+# renommer (la selection suit la copie)
+key 60
+wait 0.3
+shot 01-renommer
+type Été renommé
+key 28
+wait 0.5
+sh ls /data/Téléchargements | grep -i renom
+# corbeille puis annuler
+key 111
+wait 0.8
+sh echo apres suppr; ls /data/Téléchargements | grep -ci renom; ls /data/.corbeille/files; cat /data/.corbeille/info/*
+key 29+17
+wait 0.8
+sh echo apres annuler; ls /data/Téléchargements | grep -i renom; ls /data/.corbeille/files /data/.corbeille/info
+wait 1.2
+# conflit : copier a.txt vers Documents
+type a.txt
+key 29+46
+key 29+38
+type /data/Documents
+key 28
+wait 0.5
+key 29+47
+wait 1
+shot 02-conflit
+sh cat /data/Documents/a.txt
+key 1
+wait 0.5
+sh echo apres echap; ls -a /data/Documents; cat /data/Documents/a.txt
+key 29+47
+wait 1
+click 960 500
+wait 0.8
+sh echo apres remplacer; ls -a /data/Documents; cat /data/Documents/a.txt; ls /data/.corbeille/files; cat /data/.corbeille/info/a.txt
+key 29+17
+wait 0.8
+sh echo apres annuler; ls -a /data/Documents; cat /data/Documents/a.txt; ls /data/.corbeille/files
+shot 03-apres
+# corbeille : vue, restauration
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.4
+type chanson
+key 111
+wait 0.8
+type film
+key 111
+wait 0.8
+click 461 610
+wait 0.6
+shot 04-corbeille
+type film
+rclick 700 390
+wait 0.4
+shot 05-corbeille-menu
+key 1
+click 640 287
+wait 0.8
+sh echo restaure; ls /data/Téléchargements | grep -E "film|chanson"; ls /data/.corbeille/files
+# suppression definitive
+type chanson
+key 42+111
+wait 0.5
+shot 06-confirmer
+key 28
+wait 0.8
+sh echo vide; ls -a /data/.corbeille/files /data/.corbeille/info

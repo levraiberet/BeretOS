@@ -1,0 +1,88 @@
+# Editeur : remplacer, aller a la ligne, fichier change par un autre programme, 8 Mo, disque plein.
+screen 1280 800
+sh rm -rf /data/essai /dev/shm/*; mkdir -p /data/essai; cd /data/essai; printf 'un chat\ndeux chats\ntrois\n' > f.txt; yes 'abcdefghij une ligne de texte' | head -c 8388000 > gros.txt; yes 'trop' | head -c 9000000 > trop.txt; ls -l
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.6
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+type f.
+key 28
+wait 0.6
+# remplacer tout « chat » par « chien »
+key 29+35
+type chat
+key 15
+type chien
+wait 0.3
+shot g1-remplacer
+key 28
+wait 0.2
+key 1
+key 29+31
+wait 0.4
+sh cat /data/essai/f.txt
+# aller a la ligne 3
+key 29+34
+type 3
+key 28
+wait 0.3
+shot g2-ligne
+# un autre programme modifie le fichier alors qu'on a des changements
+type X
+sh echo ajout >> /data/essai/f.txt
+key 29+31
+wait 0.4
+shot g3-change
+key 1
+wait 0.2
+sh cat /data/essai/f.txt
+key 29+31
+wait 0.3
+# Recharger : Entree apres deux Tab
+key 15
+key 15
+key 28
+wait 0.5
+shot g4-recharge
+# sans changement en cours : relu tout seul
+sh echo automatique >> /data/essai/f.txt
+wait 2.6
+shot g5-auto
+key 56+62
+wait 0.4
+# 8 Mo
+type gros
+key 28
+wait 1.5
+shot g6-gros
+key 29+107
+type FIN
+key 29+34
+type 100000
+key 28
+type ici
+wait 0.5
+shot g7-ligne100000
+key 29+31
+wait 1
+sh tail -c 40 /data/essai/gros.txt; sed -n 100000p /data/essai/gros.txt; ls -l /data/essai
+key 29+35
+type ligne
+key 15
+type rangee
+wait 0.5
+shot g8-limite
+sh ls -l /data/essai/gros.txt
+# remplacer tout : la barre rouverte, la frappe remplace l'ancien texte
+screen 1280 800
+key 1
+key 29+35
+type chien
+key 15
+type loup
+wait 0.3
+shot g10-barre

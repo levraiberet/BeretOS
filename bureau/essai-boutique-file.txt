@@ -1,0 +1,29 @@
+# File d'installation, echec, Bibliotheque, annulation
+sh atelier magasin icones
+sh atelier installees vlc gimp
+wait 1
+ouvre magasin
+wait 3
+click 787 722
+wait 0.3
+click 1203 722
+wait 2
+shot 01-progression
+click 418 860
+wait 1
+shot 02-bibliotheque
+click 1453 417
+wait 2.5
+shot 03-annule
+wait 10
+click 418 207
+wait 0.6
+click 997 199
+type blender
+key 28
+wait 0.8
+click 579 500
+wait 0.6
+click 689 358
+wait 9
+shot 04-echec

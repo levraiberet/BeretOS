@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=BeretOS
+Exec=/usr/local/bin/ouvrir %f
+NoDisplay=true

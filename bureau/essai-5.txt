@@ -1,0 +1,75 @@
+# Fichiers : creer, renommer, copier, coller, supprimer (avec confirmation) ; dossiers proteges ; images
+sh rm -rf /tmp/z; mkdir -p /tmp/z; echo bonjour > /tmp/z/note.txt
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.5
+key 29+38
+type /tmp/z
+key 28
+wait 0.4
+# dans /tmp/z : nouveau dossier "copies"
+key 29+42+49
+wait 0.2
+type copies
+key 28
+wait 0.2
+sh ls /tmp/z
+# note.txt : copier, entrer dans copies, coller deux fois
+key 108
+key 29+46
+key 103
+key 28
+wait 0.2
+key 29+47
+wait 0.6
+key 29+47
+wait 0.6
+key 29+47
+wait 0.6
+sh ls -R /tmp/z
+# renommer la premiere copie
+key 103
+key 103
+key 103
+key 60
+key 29+14
+type renommee
+key 28
+wait 0.3
+sh ls /tmp/z/copies
+shot a-copies
+# nom deja pris
+key 60
+key 29+14
+type note (copie)
+key 28
+wait 0.2
+shot b2-deja-pris
+key 1
+# supprimer definitivement : Maj+Suppr demande confirmation, Entree confirme (l extension n est pas choisie au renommage)
+key 108
+key 42+111
+wait 0.3
+sh ls /tmp/z/copies | wc -l
+shot b-confirmation
+key 28
+wait 0.6
+sh ls /tmp/z/copies | wc -l
+# dossier du systeme : refus
+key 29+38
+type /
+key 28
+wait 0.4
+key 108
+key 111
+key 111
+wait 0.4
+shot c-refus
+sh ls -d /bin
+# onglet Images
+ouvre conteneurs
+wait 1
+click 720 330
+wait 0.6
+shot d-images

@@ -1,0 +1,86 @@
+# Corbeille, renommage, editeur, terminal
+screen 1280 800
+sh rm -rf /data/essai /data/.corbeille; mkdir -p /data/essai; cd /data/essai; printf '#include <stdio.h>\n\n/* Calcule\n   une somme */\nstatic int somme(int a, int b) {\n\treturn a + b; // simple\n}\n\nint main(void) {\n\tprintf("total %%d\\n", somme(2, 40));\n\treturn 0;\n}\n' > main.c; echo bonjour > note.txt; echo x > vieux.txt
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.6
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+# vieux.txt a la corbeille, puis restauration
+key 107
+key 111
+wait 0.8
+sh ls /data/essai /data/.corbeille/files
+click 224 241
+wait 0.5
+shot c1-corbeille
+rclick 600 242
+wait 0.3
+shot c2-menu
+click 640 262
+wait 0.8
+sh ls /data/essai
+click 224 277
+key 29+38
+type /data/essai
+key 28
+wait 0.3
+# renommer note.txt
+key 102
+key 108
+key 60
+wait 0.2
+shot c3-renommage
+type idee.txt
+key 28
+wait 0.3
+sh ls /data/essai
+key 42+111
+wait 0.3
+shot c4-confirmation
+key 1
+# ouvrir main.c (deuxieme ligne, apres idee.txt)
+key 102
+key 108
+key 28
+wait 0.6
+shot e1-code
+key 108
+key 108
+key 108
+key 107
+key 53
+key 29+33
+type somme
+wait 0.3
+shot e2-recherche
+key 1
+key 56+62
+wait 0.4
+shot e3-fermeture
+key 1
+wait 0.2
+key 29+44
+key 29+44
+key 56+62
+wait 0.4
+# terminal : deux onglets
+ouvre terminal
+wait 1.5
+type ls --color=always /data/essai
+key 28
+wait 0.8
+shot t1-terminal
+key 29+42+20
+wait 1.5
+type seq 1 100
+key 28
+wait 0.8
+key 42+104
+shot t2-onglets
+key 29+42+17
+wait 0.5
+shot t3-un-onglet

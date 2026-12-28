@@ -1,0 +1,88 @@
+# Copies entre deux systemes de fichiers (/dev/shm : tmpfs de 2 Mo), disque plein, annulation.
+screen 1280 800
+sh rm -rf /data/essai /data/.corbeille /dev/shm/*; mkdir -p /data/essai/dossier/sous /data/essai/gros; cd /data/essai; echo un > dossier/a.txt; echo deux > dossier/sous/b.txt; head -c 5000000 /dev/urandom > gros/g.bin; echo garde > /dev/shm/gros; mkdir /dev/shm/x; df /dev/shm | tail -1
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.6
+# copie d'un dossier vers l'autre systeme
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+key 102
+key 29+46
+key 29+38
+type /dev/shm
+key 28
+wait 0.4
+key 29+47
+wait 1
+sh find /dev/shm | sort
+# disque plein : le dossier "gros" ne tient pas ; l'ancien fichier "gros" ne bouge pas
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+key 102
+key 108
+key 29+45
+key 29+38
+type /dev/shm
+key 28
+wait 0.4
+key 29+47
+wait 1.5
+shot f1-plein
+sh find /dev/shm /data/essai | sort; cat /dev/shm/gros
+# deplacement entre systemes (corbeille ou restauration font pareil)
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+key 102
+key 29+45
+key 29+38
+type /dev/shm/x
+key 28
+wait 0.4
+key 29+47
+wait 1
+sh find /dev/shm /data/essai | sort; cat /dev/shm/x/dossier/sous/b.txt
+# annulation au milieu : un faux cp ecrit la moitie puis attend
+sh printf '#!/bin/sh\necho moitie > "$4"\nexec sleep 30\n' > /essai/cp; chmod +x /essai/cp; echo entier > /data/essai/f.txt
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+type f.
+key 29+46
+key 29+38
+type /dev/shm/x
+key 28
+wait 0.4
+key 29+47
+wait 0.5
+shot f2-encours
+sh ls -a /dev/shm/x
+key 1
+wait 0.8
+shot f3-annule
+sh ls -a /dev/shm/x; cat /data/essai/f.txt; pgrep -x sleep | wc -l
+# corbeille puis restauration d'un fichier
+sh rm /essai/cp
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+type f.
+key 111
+wait 0.8
+sh ls /data/essai /data/.corbeille/files /data/.corbeille/info
+key 29+38
+type /data/.corbeille/files
+key 28
+wait 0.4
+rclick 600 242
+wait 0.3
+shot f4-corbeille

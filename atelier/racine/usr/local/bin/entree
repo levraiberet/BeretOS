@@ -1,0 +1,38 @@
+#!/bin/sh
+# Premier programme execute dans les logiciels du SSD (voir /usr/bin/atelier dans BeretOS).
+cd "$DOSSIER" 2>/dev/null || cd /
+umount -l /mnt/ancien
+unset DOSSIER
+export HOME=${HOME:-/root} LANG=fr_FR.UTF-8
+[ $# -gt 0 ] || exec bash -l
+[ "$1" = firefox ] || exec "$@"
+
+# Firefox : utilisateur sans droits, profil sur le SSD.
+shift
+m=/data/firefox w=/run/beretos/wl t=/data/Téléchargements
+grep -q theme=clair /data/beretos/bureau.conf 2>/dev/null && sombre=0 || sombre=1
+mkdir -p $m $t; chown -h 1000:1000 $t
+[ "$(stat -c %u $m)" = 1000 ] || chown -hR 1000:1000 $m
+# Dans un dossier du compte 1000, tout s'ecrit sous ce compte : root suivrait un lien pose par une application.
+b() { chroot --userspec=1000:1000 --groups=1000 --skip-chdir / "$@"; }
+b mkdir -p $m/.config/gtk-3.0
+# Un seul dossier de telechargements, celui du bureau : Firefox prenait celui de son profil. Rien n'est ecrase.
+echo "XDG_DOWNLOAD_DIR=\"$t\"" | b tee $m/.config/user-dirs.dirs > /dev/null
+b sh -c 'v=$1/Téléchargements; [ -L "$v" ] && exit
+	if [ -d "$v" ]; then for f in "$v"/*; do [ ! -e "$f" ] || mv -n "$f" "$2/"; done; rmdir "$v" || exit; fi
+	ln -s "$2" "$v"' sh $m $t 2> /dev/null
+printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\ngtk-cursor-theme-name=Adwaita\ngtk-cursor-theme-size=24\n' $sombre | b tee $m/.config/gtk-3.0/settings.ini > /dev/null
+# Bus de session : c'est par lui qu'un deuxieme lancement (lien, fichier HTML) passe l'adresse au Firefox deja ouvert.
+d=/run/beretos/bus
+mkdir -p $d; chown -h 1000:1000 $d; chmod 700 $d
+(
+	flock 9
+	b dbus-send --bus=unix:path=$d/s --dest=org.freedesktop.DBus --print-reply / org.freedesktop.DBus.GetId > /dev/null 2>&1 && exit
+	b rm -f $d/s
+	p=$(b dbus-daemon --session --fork --nopidfile --nosyslog --print-pid=1 --address=unix:path=$d/s 9>&-)
+	echo $p > /sys/fs/cgroup/cgroup.procs # hors du groupe de Firefox, qui peut etre fige
+) 9> /run/beretos/bus.verrou 2> /dev/null
+cd $t
+exec chroot --userspec=1000:1000 --groups=1000 --skip-chdir / env -u SHELL HOME=$m USER=beret XDG_RUNTIME_DIR=$w WAYLAND_DISPLAY=$w/wayland-0 \
+	GDK_BACKEND=wayland MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_WAYLAND_PROXY=1 MOZ_CRASHREPORTER_DISABLE=1 NO_AT_BRIDGE=1 DBUS_SESSION_BUS_ADDRESS=unix:path=$d/s \
+	firefox-esr --name firefox "$@"

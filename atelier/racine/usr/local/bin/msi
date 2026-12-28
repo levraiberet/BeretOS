@@ -1,0 +1,89 @@
+#!/usr/bin/python3 -I
+"""msi analyser <f.msi> | msi installer <f.msi> : installateurs Windows Installer, sans executer leur code.
+Les fichiers vont dans le C: de la passerelle, les raccourcis dans le menu Demarrer. Les actions maison du paquet
+(programmes et scripts lances pendant l'installation) ne sont PAS jouees : on le dit quand il y en a.
+Lance sous le compte 1000."""
+import os, re, shutil, subprocess, sys, tempfile
+C = os.environ.get("MSI_C", "/data/windows")
+def table(f, t):
+    r = subprocess.run(["msiinfo", "export", f, t], capture_output=True)
+    if r.returncode: return []
+    l = r.stdout.decode("utf-8", "replace").replace("\r", "").split("\n")
+    h = l[0].split("\t")
+    return [dict(zip(h, x.split("\t"))) for x in l[3:] if x]
+long = lambda s: s.split("|")[-1]
+def sain(n):  # un nom de dossier ou de fichier Windows, sans chemin cache
+    n = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", n).rstrip(". ")
+    return n if n not in ("", ".", "..") else "_"
+FIXE = {"TARGETDIR": "", "ProgramFilesFolder": "Program Files", "ProgramFiles64Folder": "Program Files", "CommonFilesFolder": "Program Files/Common Files", "CommonFiles64Folder": "Program Files/Common Files",
+        "AppDataFolder": "Users/beret/AppData/Roaming", "LocalAppDataFolder": "Users/beret/AppData/Local", "CommonAppDataFolder": "ProgramData", "DesktopFolder": "Users/beret/Desktop",
+        "ProgramMenuFolder": "Users/beret/AppData/Roaming/Microsoft/Windows/Start Menu/Programs", "StartMenuFolder": "Users/beret/AppData/Roaming/Microsoft/Windows/Start Menu",
+        "SystemFolder": "Windows/System32", "System64Folder": "Windows/System32", "WindowsFolder": "Windows", "FontsFolder": "Windows/Fonts", "PersonalFolder": "Users/beret/Documents", "TempFolder": "Windows/Temp"}
+def lire(f):
+    p = {r["Property"]: r["Value"] for r in table(f, "Property") if "Value" in r}
+    dirs = {r["Directory"]: r for r in table(f, "Directory")}
+    poses = {r["Action"]: r["Target"] for r in table(f, "CustomAction") if r.get("Type", "").isdigit() and int(r["Type"]) & 63 in (51, 35)}
+    def chemin(d, n=0):
+        if d in FIXE: return FIXE[d]
+        if d not in dirs or n > 40: return "Program Files/" + sain(p.get("ProductName", "Programme"))
+        r = dirs[d]; nom = long(r.get("DefaultDir", ".").split(":")[0])
+        haut = chemin(r.get("Directory_Parent") or "TARGETDIR", n + 1)
+        return haut if nom == "." else (haut + "/" if haut else "") + sain(nom)
+    comp = {r["Component"]: r for r in table(f, "Component")}
+    fic = {}
+    for r in table(f, "File"):
+        c = comp.get(r["Component_"])
+        if c: fic[r["File"]] = chemin(c["Directory_"]) + "/" + sain(long(r["FileName"]))
+    rac = []
+    for r in table(f, "Shortcut"):
+        t = r.get("Target", ""); m = re.fullmatch(r"\[[#!](.+)\]", t)
+        cle = m.group(1) if m else comp.get(r["Component_"], {}).get("KeyPath", "") if not t.startswith("[") else ""
+        cible = fic.get(cle)
+        if not cible:
+            m = re.fullmatch(r"\[(\w+)\](.+)", t)
+            if m: cible = chemin(m.group(1)) + "/" + m.group(2).replace("\\", "/")
+        if cible: rac.append((chemin(r["Directory_"]), sain(long(r["Name"])), cible, r.get("Arguments", "")))
+    return p, fic, rac
+def sous_c(rel):  # chemin sur le SSD, sans jamais suivre un lien pose dans le C:
+    q = os.path.realpath(C)
+    for x in rel.split("/"):
+        if not x: continue
+        q = os.path.join(q, x)
+        if os.path.islink(q): raise SystemExit("! Dossier refusé : " + rel)
+    return q
+win = lambda rel: "C:\\" + rel.replace("/", "\\")
+a, f = sys.argv[1], sys.argv[2]
+p, fic, rac = lire(f)
+if not fic and "ProductName" not in p: sys.exit("! Fichier MSI illisible.")
+perso = sum(1 for r in table(f, "CustomAction") if r.get("Type", "").isdigit() and int(r["Type"]) & 63 not in (51, 35, 19))
+if a == "analyser":
+    exes = [v for v in fic.values() if v.lower().endswith(".exe")]
+    print(f"verdict=msi\nnom={p.get('ProductName','')}\nediteur={p.get('Manufacturer','')}\nversion={p.get('ProductVersion','')}\nfichiers={len(fic)}\nprogrammes={len(exes)}\nperso={perso}")
+elif a == "installer":
+    os.umask(0o022)
+    with tempfile.TemporaryDirectory(dir=C, prefix=".msi-") as t:  # meme disque : la pose est un simple renommage
+        # msiextract nomme les fichiers comme la table File : on retrouve chacun par son nom et sa taille.
+        r = subprocess.run(["msiextract", "-C", t, f], capture_output=True, text=True)
+        if r.returncode: sys.exit("! Extraction impossible.")
+        vus = {}
+        for d, _, ns in os.walk(t):
+            for n in ns: vus.setdefault(n.lower(), []).append(os.path.join(d, n))
+        poses = 0
+        for r in sorted(fic.values()):
+            l = vus.get(r.split("/")[-1].lower())
+            if not l: continue
+            queue = r.lower().split("/")  # plusieurs du meme nom : le chemin le plus ressemblant
+            s = max(l, key=lambda x: len(set(x[len(t):].lower().split("/")) & set(queue)))
+            if len(l) > 1: l.remove(s)
+            z = sous_c(r); os.makedirs(os.path.dirname(z), exist_ok=True); shutil.copyfile(s, z); poses += 1
+    if not poses: sys.exit("! Aucun fichier dans cet installateur.")
+    if not rac: rac = [("Users/beret/AppData/Roaming/Microsoft/Windows/Start Menu/Programs", sain(os.path.splitext(v.split("/")[-1])[0]), v, "") for v in fic.values() if v.lower().endswith(".exe")][:6]
+    for d, n, c, arg in rac:
+        if d.startswith("Users/beret/Desktop") or not os.path.exists(sous_c(c)): continue
+        z = sous_c(d); os.makedirs(z, exist_ok=True)
+        n = n if n.lower().endswith(".lnk") else n + ".lnk"
+        q = os.path.join(z, n)
+        if os.path.islink(q): os.unlink(q)
+        dos = win(c.rsplit("/", 1)[0]); arg = arg.replace("\n", " ")
+        with open(q, "w", encoding="utf-8", newline="\n") as o: o.write(f"BERETLNK\ncible={win(c)}\narguments={arg}\ndossier={dos}\nicone=\ndescription=\n")
+    print(f"poses={poses}\nraccourcis={len(rac)}\nperso={perso}")

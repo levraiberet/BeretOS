@@ -1,0 +1,56 @@
+#!/bin/sh
+# Faux "atelier" de la boutique, pose par essai.sh pour les scenarios essai-boutique-*.txt : le vrai magasin pour la liste
+# et les icones, des installations simulees (blender echoue). Si /essai/reel existe, tout passe au vrai script.
+# Sous le nom "passerelle", il rend la fiche d'un .exe d'apres son nom (rien n'est lu dans le fichier).
+M=/data/magasin S=/usr/local/bin/magasin
+if [ "${0##*/}" = passerelle ]; then
+	fiche() { printf 'verdict=%s\nnom=%s\nediteur=%s\nversion=%s\ntype=fenetre\n' "$1" "$2" "$3" "$4"; }
+	case ${2##*/} in
+	DiscordSetup.exe) fiche executable Discord "Discord Inc." 1.0.9;;
+	putty.exe) fiche executable "PuTTY suite" "Simon Tatham" "Release 0.85";;
+	Photoshop_setup.exe) fiche non "Adobe Photoshop" Adobe 25.0;;
+	Calcul.exe) fiche executable Calcul "" 1.0; printf 'dotnet=.NET 8\ncomposant=dotnet\ncomposant_pret=non\nnatif=non\n';;
+	*) fiche non Inconnu "" "";;
+	esac
+	exit 0
+fi
+nom() { awk -F'|' -v i="$1" '$1 == i { print $2 }' /usr/local/share/magasin/catalogue; }
+poser() { mkdir -p $M/applis; printf '[Desktop Entry]\nName=%s\n' "$(nom "$1")" > "$M/applis/$1.desktop"; }
+reste() { # les processus enfermes dans une racine de MON essai (jamais un autre : on les reconnait a leurs montages)
+	m=$(awk '$5 == "/data/magasin" { print $4 }' /proc/self/mountinfo)
+	[ -n "$m" ] && [ -e /essai/reel ] || return 0
+	for s in /proc/[0-9]*; do
+		awk -v m="$m/" '$5 == "/" && index($4, m) == 1 { f = 1 } END { exit !f }' $s/mountinfo 2>/dev/null && echo ${s#/proc/}
+	done
+}
+case $1 in
+installees) shift; for i in "$@"; do poser "$i"; done; exit;;
+mesure) # memoire (PSS) de ce que le bureau a lance
+	t=0 n=0
+	for p in $(reste); do k=$(awk '/^Pss:/ { print $2 }' /proc/$p/smaps_rollup 2>/dev/null); [ -n "$k" ] && t=$((t + k)) n=$((n + 1)); done
+	echo "$((t / 1024)) Mo, $n processus : $(for p in $(reste); do cat /proc/$p/comm 2>/dev/null; done | sort | uniq -c | tr '\n' ' ')"; exit;;
+fin) for p in $(reste); do kill -9 $p 2>/dev/null; done; exit 0;;
+chroot) case "$*" in *analyser*) printf 'verdict=msi\nnom=Exemple Outil\nediteur=Exemple SARL\nversion=2.1\nfichiers=42\nprogrammes=2\nperso=1\n';; *) sleep 3; echo poses=42;; esac; exit 0;;
+python3) exec "$@";;
+magasin) ;;
+*) exit 0;;
+esac
+shift
+if [ -e /essai/reel ]; then
+	export MAGASIN_ESSAI=$M/chown.so
+	[ "$1" != lancer ] || exec sh $S "$@" > /essai/lancer.log 2>&1
+	exec sh $S "$@"
+fi
+case $1 in
+liste|icones) exec sh $S "$1";;
+installer|maj)
+	mkdir -p $M; echo $$ > $M/pid
+	for p in 8 23 37 52 68 81 93; do echo "$p Téléchargement et installation" > $M/avancement; sleep 1; done
+	[ "$2" != blender ] || { echo "! Installation impossible : les dépôts ne répondent pas. Vérifiez la connexion, puis réessayez."; exit 1; }
+	if [ "$1" = installer ]; then poser "$2"
+	elif [ -n "$2" ]; then grep -vx "$2" $M/majs > $M/majs.new; mv $M/majs.new $M/majs; else : > $M/majs; fi
+	rm -f $M/pid; touch $M/applis;;
+annuler) kill "$(cat $M/pid)" 2>/dev/null;;
+retirer) sleep 1; rm -f "$M/applis/$2.desktop"; touch $M/applis;;
+verifier) sleep 1; mkdir -p $M; printf 'vlc\ngimp\n' > $M/majs;;
+esac

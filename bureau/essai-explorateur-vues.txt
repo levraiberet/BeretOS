@@ -1,0 +1,76 @@
+# affichages, regroupement, volets
+sh python3 /essai/essai-explorateur.py && cd /data/Téléchargements && printf 'Liste de courses\n\n- pain\n- café\n\tmarge\n' > "courses été.txt" && touch -d '2026-12-24 10:00' "Notes été.txt" && touch -d '2025-03-01' "Rapport annuel.docx" && ls && ls /data/Images
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Images
+key 28
+wait 0.8
+key 29+42+2
+wait 2.5
+shot 01-tres-grandes
+key 29+42+4
+wait 1.5
+shot 02-moyennes
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.8
+key 29+42+5
+wait 0.4
+shot 03-petites
+key 29+42+8
+wait 0.6
+shot 04-mosaiques
+key 29+42+9
+wait 0.6
+shot 05-contenu
+key 29+42+7
+wait 0.4
+# volet d'apercu sur un texte, puis volet de details
+type courses
+key 56+25
+wait 0.8
+shot 06-apercu
+key 56+42+25
+wait 0.8
+shot 07-details
+# regrouper par type (menu Trier)
+click 777 287
+wait 0.3
+shot 08-trier
+move 844 537
+wait 0.8
+click 1009 632
+wait 0.6
+shot 10-par-type
+click 777 287
+wait 0.3
+move 844 537
+wait 0.8
+click 1009 664
+wait 0.6
+shot 11-par-taille
+key 29+42+8
+wait 0.3
+click 777 287
+wait 0.3
+move 844 537
+wait 0.8
+click 1009 600
+wait 0.6
+shot 11b-par-date
+click 777 287
+wait 0.3
+move 844 537
+wait 0.8
+click 1009 568
+wait 0.6
+key 102
+wait 0.3
+shot 12-par-nom
+key 106
+key 108
+key 108
+wait 0.4
+shot 13-clavier

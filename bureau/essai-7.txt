@@ -1,0 +1,34 @@
+# Nouveautes 0.4 : menu, reglages rapides, volume, Wi-Fi (fausse commande wifi)
+wait 1
+key 125
+wait 0.4
+shot a-menu
+key 1
+click 1776 1056
+wait 0.4
+shot b-reglages
+key 1
+key 115
+wait 0.2
+shot c-volume
+key 125
+wait 0.3
+type wi
+wait 0.2
+shot d-recherche
+key 28
+wait 0.2
+shot e-attente
+wait 1.5
+shot f-reseaux
+click 822 480
+wait 0.3
+type Cle12
+shot g-cle
+key 28
+wait 0.3
+shot h-trop-court
+type 34567
+key 28
+wait 1.6
+shot i-connecte

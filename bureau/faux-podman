@@ -1,0 +1,12 @@
+#!/bin/sh
+# Remplace podman pendant les essais sans ecran (vela-build n'a pas podman).
+echo "$*" >> /essai/podman.log 2>/dev/null
+case $1 in
+exec) echo "console dans $3"; exec /bin/sh ;;
+run) case "$*" in *occupe*) echo "Error: port 8080 deja utilise"; exit 125 ;; esac ;;
+ps) printf 'a1b2c3d4e5f6\tweb\trunning\tdocker.io/library/nginx:latest\t1\t0.0.0.0:8080->80/tcp\nb1b2c3d4e5f6\tbase-de-donnees\texited\tdocker.io/library/postgres:17\t0\t\n' ;;
+images) printf 'aaaabbbbcccc\tdocker.io/library/nginx:latest\t192 MB\nddddeeeeffff\tdocker.io/library/postgres:17\t438 MB\n' ;;
+logs) i=0; while [ $i -lt 60 ]; do echo "10.0.0.$i - GET / 200"; i=$((i + 1)); done; echo "warn: disque presque plein"; echo "error: connexion refusee" ;;
+pull) sleep 1 ;;
+stop) sleep 1; echo "Error: essai de refus : conteneur verrouille"; exit 1 ;;
+esac

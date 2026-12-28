@@ -1,0 +1,5 @@
+wait 1.5
+ouvre systeme
+wait 1
+shot reglages
+wait 0.2

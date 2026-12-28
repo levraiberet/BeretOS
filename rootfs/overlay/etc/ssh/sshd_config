@@ -1,0 +1,11 @@
+Port 22
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+AuthorizedKeysFile /etc/ssh/authorized_keys
+UseDNS no
+PrintMotd no
+ClientAliveInterval 30
+Subsystem sftp /usr/lib/ssh/sftp-server

@@ -1,0 +1,14 @@
+# les polices arrivent apres coup : le bureau monte les logiciels (faux atelier) puis redessine
+sh mkdir -p /data/logiciels /data/polices; : > /data/logiciels/logiciels.sqsh; : > "/data/polices/🎮 日本語 𝓛𝓮𝓽 ★.txt"; : > "/data/polices/👨‍👩‍👧 🇫🇷 ❤️.txt"
+sh rm -f /plus-tard; printf '#!/bin/sh\n[ "$1" = --terminal ] && exec /bin/sh\n[ "$1" = true ] && { sleep 3; ln -s /secours /plus-tard; exit 0; }\nexit 3\n' > /essai/atelier; chmod +x /essai/atelier
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.6
+key 29+38
+type /data/polices
+key 28
+wait 0.6
+shot 1-avant
+wait 4
+shot 2-apres

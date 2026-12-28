@@ -1,0 +1,27 @@
+#!/bin/sh
+echo "BeretOS  $(cat /etc/beretos-version)  (noyau $(uname -r))"
+ms=$(cat /run/beretos/boot_ms 2>/dev/null)
+echo "Demarrage : ${ms:-?} ms jusqu'au systeme sain ; en marche depuis $(awk '{printf "%dj %02dh%02d", $1/86400, $1%86400/3600, $1%3600/60}' /proc/uptime)"
+echo "Sante     : $(cat /run/beretos/health 2>/dev/null || echo en cours)"
+echo "Reseau    : $(ip -4 -o addr show dev "$(cat /run/beretos/iface 2>/dev/null)" 2>/dev/null | awk '{print $4}') (serveur $(cat /run/beretos/server 2>/dev/null || echo inconnu), heure : $(cat /run/beretos/clock 2>/dev/null || echo ?))"
+echo "Stockage  : $(cat /run/beretos/storage 2>/dev/null)"
+df -h /var/lib/containers /mnt/bulk 2>/dev/null | awk '!seen[$0]++'
+echo
+echo "Temperatures :"
+for f in /sys/class/hwmon/hwmon*/temp*_input /sys/class/thermal/thermal_zone*/temp; do
+	v=$(cat "$f" 2>/dev/null) || continue
+	# Capteurs absurdes ignores (acpitz a -263 C).
+	[ "$v" -gt 0 ] 2>/dev/null && [ "$v" -lt 125000 ] || continue
+	case $f in
+	*_input) n=$(cat "${f%_input}_label" 2>/dev/null || cat "${f%/*}/name") ;;
+	*) n=$(cat "${f%/temp}/type") ;;
+	esac
+	[ "$n" = acpitz ] || echo "  $n : $((v / 1000)) C"
+done
+echo "Thermique : $(cat /run/beretos/thermal 2>/dev/null || echo "pas de protection (intel_pstate absent)")"
+tail -n 5 /var/log/thermal.log 2>/dev/null | sed "s/^/  /"
+echo
+free -h
+cat /proc/swaps
+echo
+podman ps -a

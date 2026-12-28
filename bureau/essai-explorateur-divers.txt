@@ -1,0 +1,95 @@
+# tri, colonnes, epingle, onglets, corbeille videe, annulation de copie, fermeture pendant une copie, repos
+sh python3 /essai/essai-explorateur.py gros && cd /data/Documents/Gros && for f in *.txt; do head -c 4000 /dev/urandom > "$f"; done; echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+# tri par taille puis colonne du nom retrecie
+click 1449 325
+wait 0.3
+shot 01-tri-taille
+move 1082 325
+down
+move 900 325
+up
+wait 0.3
+shot 02-colonne
+click 637 325
+# epingler Projets au clavier
+rclick 700 356
+wait 0.3
+key 108
+key 108
+key 108
+key 108
+key 28
+wait 0.4
+shot 03-epingle
+sh cat /data/beretos/epingles
+# onglets : nouveau, changer, fermer
+key 29+20
+wait 0.3
+key 29+15
+wait 0.3
+shot 04-onglets
+key 29+44
+wait 0.3
+shot 05-ferme-onglet
+# vider la corbeille
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+type chanson
+key 111
+wait 1
+key 29+38
+type /data/.corbeille/files
+key 28
+wait 0.5
+shot 06-corbeille
+click 509 287
+wait 0.4
+shot 07-vider
+key 28
+wait 1
+sh echo corbeille:; ls -A /data/.corbeille/files /data/.corbeille/info
+# annuler une copie en cours
+key 29+38
+type /data/Documents
+key 28
+wait 0.5
+type gros
+key 29+46
+key 29+38
+type /data/Bureau
+key 28
+wait 0.4
+key 29+47
+wait 0.8
+key 1
+wait 1.5
+sh echo annulee:; ls /data/Bureau/Gros 2>/dev/null | wc -l; ls -a /data/Bureau/Gros | grep -c partiel; ls /data/Documents/Gros | wc -l
+shot 09-annulee
+# fermer l'Explorateur pendant une copie
+sh rm -rf /data/Bureau/Gros; echo ok
+key 29+38
+type /data/Documents
+key 28
+wait 0.4
+type gros
+key 29+46
+key 29+38
+type /data/Images
+key 28
+wait 0.4
+key 29+47
+wait 0.3
+key 56+62
+wait 8
+sh echo fermee:; ls /data/Images/Gros | wc -l; ls -a /data/Images/Gros | grep -c partiel
+ouvre fichiers
+wait 1
+sh P=$(pgrep -o -f beretos-bureau); awk '{print "repos1", $14+$15}' /proc/$P/stat; sleep 10; awk '{print "repos2", $14+$15}' /proc/$P/stat

@@ -1,0 +1,37 @@
+# Editeur : « Tout remplacer », et refus quand le resultat depasserait 8 Mo.
+screen 1280 800
+sh rm -rf /data/essai; mkdir -p /data/essai; printf 'un chat\ndeux chats\n' > /data/essai/f.txt; yes 'abcdefghij une ligne de texte' | head -c 8388000 > /data/essai/gros.txt
+wait 1
+key 56+62
+ouvre fichiers
+wait 0.6
+key 29+38
+type /data/essai
+key 28
+wait 0.4
+type f.
+key 28
+wait 0.6
+key 29+35
+type chat
+key 15
+type loup
+click 678 230
+wait 0.3
+shot t1-tout
+key 1
+key 29+31
+wait 0.4
+sh cat /data/essai/f.txt
+key 56+62
+wait 0.4
+type gros
+key 28
+wait 1.5
+key 29+35
+type ligne
+key 15
+type rangee
+click 678 230
+wait 1.5
+shot t2-limite

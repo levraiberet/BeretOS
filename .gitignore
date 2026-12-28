@@ -1,0 +1,9 @@
+rootfs/authorized_keys
+keys/
+deploy/data/
+passerelle/essais/bin/
+__pycache__/
+*.pyc
+*.efi
+*.tgz
+appli/BeretOS.exe

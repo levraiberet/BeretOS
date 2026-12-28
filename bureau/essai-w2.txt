@@ -1,0 +1,22 @@
+# Fichiers confies par une application : programme Windows, archive, document
+sh rm -rf /data/Téléchargements /atelier/data/Téléchargements; mkdir -p /data/Téléchargements /atelier/data/Téléchargements; cp /f7/* /data/Téléchargements/; cp /f7/* /atelier/data/Téléchargements/; ls /data/Téléchargements
+wait 2
+sh atelier gio mime application/zip; atelier gio info -a standard::content-type /data/Téléchargements/DiscordSetup.exe | tail -1
+sh atelier gio open "file:///data/T%C3%A9l%C3%A9chargements/DiscordSetup.exe" ; echo code $?; cat /essai/atelier.log
+wait 5
+shot 1-exe
+key 1
+sh atelier ouvrir /data/Téléchargements/test.msi; cat /essai/atelier.log
+wait 4
+shot 2-msi
+key 1
+sh atelier ouvrir /data/Téléchargements/note16.txt
+wait 1
+shot 3-texte
+ouvre firefox
+wait 12
+wait 3
+shot 4-firefox
+move 1500 157
+wait 1
+shot 5-ff

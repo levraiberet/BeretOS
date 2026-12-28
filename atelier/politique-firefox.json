@@ -1,0 +1,22 @@
+{"policies": {
+ "DisableTelemetry": true, "DisableFirefoxStudies": true, "DisablePocket": true, "DontCheckDefaultBrowser": true, "NoDefaultBookmarks": true,
+ "OverrideFirstRunPage": "", "OverridePostUpdatePage": "", "DisableAppUpdate": true, "HardwareAcceleration": true, "DisplayBookmarksToolbar": "never", "RequestedLocales": ["fr", "en-US"], "DefaultDownloadDirectory": "/data/Téléchargements",
+ "ExtensionSettings": {"uBlock0@raymondhill.net": {"installation_mode": "normal_installed", "install_url": "file:///usr/lib/firefox-esr/distribution/ublock-origin.xpi"}},
+ "UserMessaging": {"ExtensionRecommendations": false, "FeatureRecommendations": false, "SkipOnboarding": true, "MoreFromMozilla": false, "FirefoxLabs": false},
+ "FirefoxHome": {"Search": true, "TopSites": true, "SponsoredTopSites": false, "Highlights": false, "Pocket": false, "SponsoredPocket": false, "Locked": false},
+ "Preferences": {
+  "dom.ipc.processCount": {"Value": 2, "Status": "default"},
+  "gfx.webrender.software": {"Value": false, "Status": "default"},
+  "gfx.webrender.all": {"Value": true, "Status": "default"},
+  "media.hardware-video-decoding.force-enabled": {"Value": true, "Status": "default"},
+  "widget.dmabuf.force-enabled": {"Value": true, "Status": "default"},
+  "browser.sessionstore.interval": {"Value": 60000, "Status": "default"},
+  "browser.sessionstore.max_resumed_crashes": {"Value": 20, "Status": "default"},
+  "browser.tabs.unloadOnLowMemory": {"Value": true, "Status": "default"},
+  "browser.aboutwelcome.enabled": {"Value": false, "Status": "default"},
+  "media.av1.enabled": {"Value": false, "Status": "default"},
+  "browser.ml.enable": {"Value": false, "Status": "default"},
+  "browser.ml.chat.enabled": {"Value": false, "Status": "default"},
+  "browser.ml.chat.menu": {"Value": false, "Status": "default"},
+  "network.prefetch-next": {"Value": false, "Status": "default"}
+ }}}

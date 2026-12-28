@@ -1,0 +1,124 @@
+#!/bin/sh
+# Mise a jour avec essai et retour arriere, sans programme d'amorcage en plus.
+#   beretos-maj etat                 nouvelle=<fichier> precedente=<version>
+#   beretos-maj essai [image.efi]    verifie la signature, demarre UNE fois sur l'image (par defaut celle de /data/maj)
+#   beretos-maj valide               appele par health.sh : adopte l'image a l'essai si c'est elle qui tourne
+#   beretos-maj retour               echange avec la version precedente
+# L'essai passe par BootNext, que le BIOS efface aussitot : si la nouvelle version plante, le demarrage suivant
+# reprend l'ancienne, restee en place. L'entree 0BE0 est effacee apres usage et recreee a chaque fois : le BIOS du NUC
+# ajoute de lui-meme toute entree a l'ordre de demarrage, la cache quand son fichier a disparu, puis l'ignore.
+. /usr/lib/beretos/common.sh
+g=8be4df61-93ca-11d2-aa0d-00e098032b8c
+v=${EFIVARS:-/sys/firmware/efi/efivars} m=/run/beretos-esp b=/run/beretos-esp/EFI/BOOT maj=/data/maj note=${NOTE:-/data/beretos/maj-adoptee}
+die() { echo "beretos-maj : $*" >&2; exit 1; }
+vars() { [ -n "$EFIVARS" ] || mountpoint -q $v || mount -t efivarfs efivarfs $v 2>/dev/null; [ -e $v/BootOrder-$g ] || die "demarrage UEFI requis"; }
+esp() { # esp ro|rw : monte la partition d'amorcage
+	exec 9> /run/beretos-esp.verrou; flock 9
+	dev=$(blkid 2>/dev/null | awk -F: 'index($0, " LABEL=\"BERETOS_EFI\"") {print $1}')
+	[ -b "$dev" ] || die "partition BERETOS_EFI introuvable ou multiple"
+	mkdir -p $m; mount -t vfat -o umask=077,$1 "$dev" $m || die "montage de $dev impossible"
+	trap 'cd /; umount $m' EXIT
+}
+le() { # le nombre octets : hexadecimal petit-boutiste
+	_h=$(printf "%0$(($2 * 2))x" "$1") _o=
+	while [ -n "$_h" ]; do _o=$_o${_h#"${_h%??}"}; _h=${_h%??}; done
+	echo "$_o"
+}
+utf16() { printf %s "$1" | xxd -p | tr -d '\n' | sed 's/../&00/g'; echo 0000; }
+une_fois() { # une_fois <fichier dans EFI/BOOT> : le prochain demarrage, et lui seul, prend ce fichier
+	n=${dev##*/}; p=/sys/class/block/$n
+	u=$(blkid "$dev" | sed 's/.* PARTUUID="\([^"]*\)".*/\1/' | tr -d -)
+	[ ${#u} = 32 ] || die "identifiant de partition illisible"
+	guid=$(echo "$u" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)/\4\3\2\1\6\5\8\7/')
+	f=$(utf16 "\\EFI\\BOOT\\$1" | tr -d '\n')
+	chemin=04012a00$(le $(cat $p/partition) 4)$(le $(cat $p/start) 8)$(le $(cat $p/size) 8)${guid}0202
+	chemin=${chemin}0404$(le $((${#f} / 2 + 4)) 2)${f}7fff0400
+	t=$(utf16 "BeretOS essai" | tr -d '\n')
+	oublier
+	poser Boot0BE0 "01000000$(le $((${#chemin} / 2)) 2)$t$chemin"
+	poser BootNext e00b
+}
+poser() { # efivarfs veut tout en une seule ecriture ; une variable existante est immuable
+	x=$v/$1-$g
+	echo "07000000$2" | xxd -r -p > /run/beretos-var
+	[ ! -e $x ] || chattr -i $x 2>/dev/null
+	dd if=/run/beretos-var of=$x bs=4096 2>/dev/null && [ "$(xxd -p $x | tr -d '\n')" = "07000000$2" ] || die "le BIOS refuse $1"
+}
+oublier() { # l'entree 0BE0, partout
+	for x in $v/Boot0BE0-$g; do
+		[ -e $x ] || continue
+		chattr -i $x 2>/dev/null; rm -f $x
+	done
+	o=$(xxd -p $v/BootOrder-$g | tr -d '\n' | cut -c9-) n=
+	while [ -n "$o" ]; do
+		k=${o%"${o#????}"} o=${o#????}
+		[ "$k" = e00b ] || n=$n$k
+	done
+	[ -z "$n" ] || [ "07000000$n" = "$(xxd -p $v/BootOrder-$g | tr -d '\n')" ] || poser BootOrder "$n"
+}
+annonce() { # dit au serveur d'amorcage (PC) quelle image est sur le SSD : sinon il resservirait l'ancienne par le reseau
+	[ -s $note ] || return 0
+	s=$(cat /run/beretos/server 2>/dev/null); [ -n "$s" ] || return 1
+	wget -q -T 5 -O /dev/null --header 'Content-Type: application/json' --post-data "{\"adoptee\":\"$(cat $note)\"}" "http://$s:8077/health" 2>/dev/null && rm -f $note
+}
+noter() { mkdir -p ${note%/*}; sha256sum < $b/BOOTX64.EFI | cut -d' ' -f1 > $note; sync; }
+a_l_essai() { [ "$(xxd -p $v/BootCurrent-$g 2>/dev/null | tr -d '\n' | cut -c9-)" = e00b ]; }
+
+case $1 in
+etat)
+	esp ro 2>/dev/null
+	set -- $maj/*.efi; [ -f "$1.sig" ] && echo "nouvelle=$(basename "$1" .efi)"
+	[ -f $b/previous.efi ] && echo "precedente=$(cat $b/previous.txt 2>/dev/null || echo inconnue)"
+	exit 0
+	;;
+essai)
+	if [ -z "$2" ]; then set -- $maj/*.efi; i=$1; else i=$2; fi
+	[ -f "$i" ] && [ -f "$i.sig" ] || die "aucune mise a jour signee"
+	vars
+	# Copie d'abord, puis controle de la copie : le fichier de depart ne peut plus changer entre les deux.
+	esp rw
+	[ "$(df -k $m | awk 'END {print $4}')" -gt $(($(stat -c %s "$i") / 1024 + 1024)) ] || die "plus de place pour l'image"
+	rm -f $b/essai.efi $b/essai.ok
+	cp "$i" $b/essai.efi && sync || die "copie impossible"
+	echo 3 > /proc/sys/vm/drop_caches
+	sed 's/^/beretos namespaces="beretos-maj" /' ${SIGNATAIRES:-/etc/ssh/authorized_keys} > /run/beretos-signataires
+	ssh-keygen -Y verify -f /run/beretos-signataires -I beretos -n beretos-maj -s "$i.sig" < $b/essai.efi > /dev/null 2>&1 ||
+		{ rm -f $b/essai.efi; die "signature refusee, rien n'est change"; }
+	une_fois essai.efi
+	sync
+	echo "pret : redemarrer pour essayer"
+	;;
+valide)
+	[ -n "$EFIVARS" ] || [ -d /sys/firmware/efi ] || exit 0
+	vars 2>/dev/null
+	a_l_essai || exit 0
+	sleep ${ATTENTE:-20} # le bureau aussi doit tenir, pas seulement les services
+	[ ! -e /dev/dri/card0 ] && [ ! -e /dev/dri/card1 ] || [ -e /data/beretos/affichage-coupe ] || pidof beretos-bureau > /dev/null || { log "mise a jour non adoptee : pas de bureau"; exit 1; }
+	esp rw
+	[ -f $b/essai.efi ] || { noter; oublier; annonce; exit 0; } # retour a la version precedente
+	mv -f $b/BOOTX64.EFI $b/previous.efi
+	mv -f $b/essai.efi $b/BOOTX64.EFI
+	[ ! -f $b/version.txt ] || mv -f $b/version.txt $b/previous.txt
+	cp /etc/beretos-version $b/version.txt
+	sync
+	rm -f $maj/*.efi $maj/*.efi.sig
+	oublier
+	noter
+	log "mise a jour adoptee : $(cat /etc/beretos-version)"
+	annonce
+	;;
+annonce) annonce ;; # par health.sh, si le PC etait eteint au moment de l'adoption
+retour)
+	vars
+	esp rw
+	[ "$(head -c 2 $b/previous.efi 2>/dev/null)" = MZ ] || die "pas de version precedente"
+	mv -f $b/BOOTX64.EFI $b/echange.efi && mv -f $b/previous.efi $b/BOOTX64.EFI && mv -f $b/echange.efi $b/previous.efi
+	rm -f $b/previous.new; [ ! -f $b/version.txt ] || mv -f $b/version.txt $b/previous.new
+	[ ! -f $b/previous.txt ] || mv -f $b/previous.txt $b/version.txt
+	[ ! -f $b/previous.new ] || mv -f $b/previous.new $b/previous.txt
+	une_fois BOOTX64.EFI
+	sync
+	echo "pret : redemarrer pour revenir en arriere"
+	;;
+*) sed -n '2,6s/^# *//p' "$0"; exit 2 ;;
+esac

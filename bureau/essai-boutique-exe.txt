@@ -1,0 +1,32 @@
+# Fichiers Windows ouverts depuis Fichiers : installateur connu, programme, .msi, inconnu, programme .NET
+sh atelier magasin icones
+sh cd /data/Téléchargements; touch DiscordSetup.exe putty.exe Photoshop_setup.exe outil.msi inconnu.exe Calcul.exe
+wait 2
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 python3 -I /usr/local/bin/ouvrir /data/Téléchargements/DiscordSetup.exe
+wait 4
+shot 01-discord
+key 1
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 python3 -I /usr/local/bin/ouvrir /data/Téléchargements/putty.exe
+wait 4
+shot 02-putty
+key 1
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 python3 -I /usr/local/bin/ouvrir /data/Téléchargements/Photoshop_setup.exe
+wait 4
+shot 03-photoshop
+key 1
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 python3 -I /usr/local/bin/ouvrir /data/Téléchargements/outil.msi
+wait 4
+shot 04-msi
+key 1
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 python3 -I /usr/local/bin/ouvrir /data/Téléchargements/inconnu.exe
+wait 4
+shot 05-inconnu
+key 1
+sh WAYLAND_DISPLAY=/essai/wl/wayland-0 python3 -I /usr/local/bin/ouvrir /data/Téléchargements/Calcul.exe
+wait 4
+shot 06-dotnet
+click 734 578
+wait 0.4
+key 28
+wait 9
+shot 07-dotnet-pret

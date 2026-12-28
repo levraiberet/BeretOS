@@ -1,0 +1,16 @@
+# Boite de dialogue commune (la commande "dialogue" n'existe que dans la copie d'essai : essai-dialogue.sed)
+wait 1.5
+dialogue
+wait 0.5
+shot d1-dialogue
+etape
+wait 0.3
+shot d2-progression
+attente
+wait 0.4
+shot d3-sans-fin
+wait 0.3
+shot d4-sans-fin
+key 1
+wait 0.3
+shot d5-ferme

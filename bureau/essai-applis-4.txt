@@ -1,0 +1,68 @@
+# Conteneurs, Suivi, Parametres, Journal, Calculatrice, Wi-Fi sur 1024x600
+screen 1024 600
+wait 1
+key 56+62
+ouvre conteneurs
+wait 1.5
+shot k1-liste
+key 108
+key 111
+wait 0.3
+shot k2-supprimer
+key 1
+rclick 300 170
+wait 0.3
+shot k3-menu
+key 1
+key 28
+wait 0.8
+shot k4-journal
+key 1
+key 56+62
+ouvre suivi
+wait 0.3
+click 100 440
+wait 2.5
+shot s1-processus
+rclick 330 203
+wait 0.3
+shot s1b-menu
+key 1
+type beret
+wait 0.3
+key 108
+key 111
+wait 0.3
+shot s2-arreter
+key 1
+click 100 80
+wait 1
+shot s3-cpu
+key 56+62
+ouvre systeme
+wait 0.6
+shot p1-parametres
+move 500 300
+wheel -10
+wait 0.3
+shot p2-apropos
+key 56+62
+ouvre calculatrice
+wait 0.5
+type 200+10
+key 42+40
+key 28
+type *2
+key 28
+wait 0.3
+shot q1-calcul
+key 56+62
+ouvre journal
+wait 0.6
+shot j1-journal
+key 56+62
+ouvre wifi
+wait 1.8
+key 108
+wait 0.3
+shot w1-wifi

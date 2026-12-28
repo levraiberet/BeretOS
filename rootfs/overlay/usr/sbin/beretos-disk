@@ -1,0 +1,106 @@
+#!/bin/sh
+# Gestion explicite des disques. Rien n'est jamais appele automatiquement.
+usage() {
+	cat <<U
+usage : beretos-disk list
+        beretos-disk init <disque> --yes [--bulk]       EFFACE le disque
+        beretos-disk install <beretos.efi> <sha256>     met l'image d'amorcage sur le disque
+        beretos-disk label <partition> data|bulk --yes  renomme sans effacer (ext4)
+--bulk : stockage secondaire (BERETOS_BULK, monte sur /mnt/bulk)
+U
+	exit 2
+}
+die() { echo "beretos-disk : $*" >&2; exit 1; }
+find_label() { blkid 2>/dev/null | awk -F: -v l="LABEL=\"$1\"" 'index($0, " " l) {print $1}'; }
+show() { lsblk -o NAME,SIZE,TYPE,TRAN,ROTA,DISC-MAX,FSTYPE,LABEL,MOUNTPOINTS,MODEL "$@"; }
+kind() { # kind nom : SSD ou HDD, avec TRIM
+	if [ "$(cat /sys/block/$1/queue/rotational)" = 1 ]; then echo "HDD (rotatif)"
+	elif [ "$(cat /sys/block/$1/queue/discard_max_bytes)" -gt 0 ]; then echo "SSD, TRIM disponible"
+	else echo "SSD, sans TRIM"; fi
+}
+
+cmd=$1; [ $# -gt 0 ] && shift
+case $cmd in
+list)
+	show
+	echo
+	for d in /sys/block/sd* /sys/block/nvme* /sys/block/vd*; do
+		[ -e "$d" ] && echo "/dev/${d##*/} : $(kind ${d##*/})"
+	done
+	;;
+init)
+	disk= yes= label=BERETOS_DATA
+	for a in "$@"; do
+		case $a in
+		--yes) yes=1 ;;
+		--bulk) label=BERETOS_BULK ;;
+		-*) usage ;;
+		*) [ -z "$disk" ] || usage; disk=$a ;;
+		esac
+	done
+	[ -n "$disk" ] || usage
+	[ -b "$disk" ] || die "$disk n'est pas un peripherique bloc"
+	name=$(basename "$(readlink -f "$disk")")
+	[ -e "/sys/block/$name" ] || die "donner un disque entier, pas une partition"
+	case $name in zram* | loop* | ram* | sr*) die "disque refuse : $name" ;; esac
+	disk=/dev/$name
+	echo "Contenu actuel de $disk ($(kind $name)) :"
+	show "$disk"
+	sfdisk -l "$disk" 2>/dev/null
+	blkid "$disk"* 2>/dev/null
+	[ -n "$yes" ] || die "refus : ajouter --yes pour EFFACER ce disque"
+	for p in "$disk" $(ls "/sys/block/$name" | grep "^$name" | sed 's|^|/dev/|'); do
+		grep -q "^$p " /proc/mounts && die "$p est montee"
+		grep -q "^$p " /proc/swaps && die "$p sert de swap"
+	done
+	for p in $(find_label $label); do
+		case $p in "$disk"*) ;; *) die "$label existe deja sur $p (voir : beretos-disk label)" ;; esac
+	done
+	set -e
+	case $name in *[0-9]) pre=${disk}p ;; *) pre=$disk ;; esac
+	if [ $label = BERETOS_DATA ]; then
+		# Partition 1 : amorcage UEFI sans PC. Partition 2 : donnees.
+		printf 'label: gpt\nsize=1GiB, type=uefi, name="BERETOS_EFI"\ntype=linux, name="%s"\n' "$label"
+		part=${pre}2
+	else
+		printf 'label: gpt\ntype=linux, name="%s"\n' "$label"
+		part=${pre}1
+	fi > /run/beretos-disk.sfdisk
+	sfdisk -q --wipe always --wipe-partitions always "$disk" < /run/beretos-disk.sfdisk
+	i=0; while [ ! -b "$part" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	[ $label = BERETOS_DATA ] && mkfs.vfat -n BERETOS_EFI "${pre}1"
+	mkfs.ext4 -q -F -L $label -m 1 "$part"
+	sync
+	echo "$part formatee ($label). Elle sera montee au prochain demarrage (reboot)."
+	;;
+install)
+	[ $# -eq 2 ] && [ -f "$1" ] || usage
+	[ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || die "empreinte incorrecte"
+	esp=$(find_label BERETOS_EFI)
+	[ -b "$esp" ] || die "partition BERETOS_EFI introuvable ou multiple"
+	m=/run/beretos-esp
+	mkdir -p $m
+	mount -t vfat -o umask=077 "$esp" $m || die "montage de $esp impossible"
+	trap 'cd /; umount $m' EXIT
+	set -e
+	mkdir -p $m/EFI/BOOT
+	cp "$1" $m/EFI/BOOT/new.efi
+	sync
+	# Relire depuis le disque, pas depuis le cache.
+	echo 3 > /proc/sys/vm/drop_caches
+	[ "$(sha256sum $m/EFI/BOOT/new.efi | cut -d' ' -f1)" = "$2" ] || die "relecture incorrecte"
+	[ ! -f $m/EFI/BOOT/BOOTX64.EFI ] || mv -f $m/EFI/BOOT/BOOTX64.EFI $m/EFI/BOOT/previous.efi
+	mv -f $m/EFI/BOOT/new.efi $m/EFI/BOOT/BOOTX64.EFI
+	sync
+	echo "image installee sur $esp"
+	;;
+label)
+	[ $# -eq 3 ] && [ "$3" = --yes ] || usage
+	case $2 in data) l=BERETOS_DATA ;; bulk) l=BERETOS_BULK ;; *) usage ;; esac
+	[ -b "$1" ] || die "$1 n'est pas un peripherique bloc"
+	echo "Avant :"; show "$1"
+	[ -z "$(find_label $l)" ] || die "$l est deja utilisee par $(find_label $l)"
+	e2label "$1" $l && sync && echo "$1 -> $l (prise en compte au prochain demarrage)"
+	;;
+*) usage ;;
+esac

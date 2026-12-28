@@ -1,0 +1,8 @@
+bash bash-completion coreutils findutils grep sed gawk diffutils patch less file tar xz zip unzip 7zip libarchive-tools msitools curl openssh-client-default ca-certificates
+vim neovim nano emacs-nox tmux htop
+build-base gcc g++ musl-dev linux-headers make cmake gdb valgrind clang clang-extra-tools strace ltrace bear nasm ctags pkgconf autoconf automake libtool
+git man-pages mandoc shellcheck sqlite
+python3 py3-pip nodejs npm ocaml openjdk21-jdk
+apk-tools alpine-baselayout alpine-keys busybox musl-utils
+alsa-lib ffmpeg7-libavformat ffmpeg7-libswscale firefox-esr firefox-esr-intl adwaita-icon-theme font-noto-emoji font-noto-symbols font-noto-math font-noto-cjk font-noto-thai font-noto-devanagari font-noto-cherokee font-noto-canadian-aboriginal font-noto-ethiopic font-noto-tibetan font-noto-coptic font-noto-yi font-dejavu font-inter rsvg-convert dbus
+mesa-dri-gallium mesa-egl mesa-gbm mesa-gles intel-media-driver

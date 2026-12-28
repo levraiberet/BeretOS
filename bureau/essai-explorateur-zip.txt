@@ -1,0 +1,126 @@
+# ZIP : ouvrir comme un dossier, copier depuis l'archive, « Extraire tout », compresser, archives hostiles
+sh python3 /essai/essai-explorateur-zip.py && echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+type piege.z
+key 28
+wait 0.6
+shot 01-dans-le-zip
+wait 1.2
+type ete
+key 28
+wait 0.5
+shot 02-sous-dossier
+wait 1.2
+type cafe
+key 29+46
+key 29+38
+type /data/Documents
+key 28
+wait 0.5
+key 29+47
+wait 1
+sh echo colle:; ls -A /data/Documents; cat /data/Documents/caf*
+# ouvrir un fichier de l'archive
+key 14
+key 14
+wait 0.5
+type norm
+key 28
+wait 1.5
+shot 03-ouvert
+sh echo ouvert:; ls /tmp/zip-*/
+key 56+62
+wait 0.5
+# extraire tout
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+type piege.z
+rclick 700 500
+wait 0.3
+key 1
+type xx
+wait 1.2
+type piege.z
+wait 0.3
+shot 04-barre
+click 1000 287
+wait 0.5
+shot 05-extraire
+key 28
+wait 1.5
+shot 06-extrait
+key 28
+wait 0.4
+shot 07-affiche
+sh echo extrait:; cd /data/Téléchargements && find piege | sort; echo evasions:; find /data /tmp /root -name '*evade*' 2>/dev/null
+sh python3 -c "print(open('/data/Téléchargements/piege/cpé.txt').read())"
+# bombe, mot de passe, archive cassee : des messages, rien de partiel
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+type bombe
+key 28
+wait 0.5
+key 29+16
+click 1000 287
+wait 0.4
+key 28
+wait 1.5
+shot 08-bombe
+key 28
+wait 0.4
+sh echo bombe:; ls -la /data/Téléchargements/bombe /data/Téléchargements | grep -E "partiel|bombe"
+key 29+38
+type /data/Téléchargements
+key 28
+wait 1.2
+type casse
+key 28
+wait 0.6
+shot 09-casse
+wait 1.2
+# tar hostile par les vrais outils
+key 29+38
+type /data/Téléchargements
+key 28
+wait 0.5
+type piege.t
+key 28
+wait 3
+shot 10-tar
+key 28
+wait 0.4
+sh echo tar:; find /data/Téléchargements/piege*; echo evasions:; find /data /tmp /root -name '*evade*' 2>/dev/null; ls -a /data/Téléchargements | grep -c partiel; cat /essai/atelier.log 2>/dev/null
+# un tar ordinaire, puis compresser un dossier et le relire
+key 29+38
+type /data/Téléchargements
+key 28
+wait 1.2
+type bon
+key 28
+wait 3
+sh echo bon:; cd /data/Téléchargements && find bon; grep -c . bon/*/bon.txt
+key 29+38
+type /data/Téléchargements
+key 28
+wait 1.2
+type projets
+rclick 700 420
+wait 0.4
+click 828 594
+wait 2
+shot 11-compresse
+sh echo compresse:; python3 -c "import zipfile; print(zipfile.ZipFile('/data/Téléchargements/Projets.zip').namelist())"
+wait 1.2
+type projets.z
+key 28
+wait 0.6
+shot 12-zip-cree

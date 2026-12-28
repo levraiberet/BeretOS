@@ -1,0 +1,138 @@
+# Recherche (ecran 1920x1080 puis 1366x768) : champ de la barre, Demarrer, clics, clavier, fichiers profonds.
+wait 2.5
+sh mkdir -p /data/Documents/Projets/Été/Brouillons /data/Téléchargements /data/Documents/Dossier_au_nom_interminable_sans_espace_pour_mettre_la_fiche_a_l_epreuve/encore/plus/profond
+sh echo a > /data/Documents/Projets/Été/Brouillons/facture-profonde.txt
+sh echo a > "/data/Documents/Compte rendu de la réunion annuelle du comité de quartier avec un nom vraiment très très long pour voir.txt"
+sh echo a > /data/Documents/éléphant.txt
+sh echo a > /data/Documents/Dossier_au_nom_interminable_sans_espace_pour_mettre_la_fiche_a_l_epreuve/encore/plus/profond/rapport-enfoui.txt
+# 01-04 : clic dans le champ de la barre, saisie, second clic (reste ouvert)
+click 760 1056
+wait 1
+shot 01-champ-barre
+type not
+wait 0.6
+shot 02-tape
+click 760 1056
+wait 0.6
+shot 03-reclic
+key 29+16
+shot 04-ctrl-a
+type a
+wait 0.6
+shot 05-remplace-a
+# Echap efface, Echap ferme
+key 1
+wait 0.4
+shot 06-echap-efface
+key 1
+wait 0.8
+shot 07-echap-ferme
+# 08 : Win+S, accents, effacer tout
+key 125+31
+wait 0.8
+type éle
+wait 0.6
+shot 08-accent
+key 14
+key 14
+key 14
+key 14
+wait 0.6
+shot 09-efface-tout
+# 10-11 : nom long, fichier profond et long chemin
+type compte rendu 
+wait 0.6
+shot 10-nom-long
+key 29+16
+type enfoui
+wait 0.6
+shot 11-chemin-long
+# 12 : souris puis clavier : chevron sur la 2e ligne, puis fleches
+key 29+16
+type fi
+wait 0.6
+shot 12-fi
+move 946 564
+wait 0.3
+click 946 564
+wait 0.5
+shot 13-chevron
+key 108
+key 106
+key 108
+wait 0.5
+shot 14-clavier
+# 15 : onglet Documents, aucun resultat
+key 29+16
+type zzzzz
+wait 0.6
+shot 15-aucun
+# 16 : clic ailleurs ferme, sans reste
+click 200 700
+wait 0.8
+shot 16-clic-ailleurs
+# 17-19 : depuis Demarrer, la taille ne change pas ; premier clic ouvre
+key 125
+wait 0.8
+shot 17-demarrer
+type bloc
+wait 0.6
+shot 18-demarrer-tape
+click 800 538
+wait 1.5
+shot 19-premier-clic
+# 20 : par-dessus Firefox puis une application
+key 56+62
+wait 0.5
+ouvre firefox
+wait 16
+key 125+31
+wait 0.8
+type calc
+wait 0.6
+shot 20-sur-firefox
+key 28
+wait 2
+shot 21-ouvert
+key 56+62
+wait 0.5
+key 56+62
+wait 0.8
+# 22 : theme clair
+click 1776 1056
+wait 0.8
+click 1727 775
+wait 0.8
+key 1
+wait 0.5
+click 760 1056
+wait 0.8
+shot 22-clair-accueil
+type fact
+wait 0.6
+shot 23-clair
+key 1
+key 1
+wait 0.5
+click 1776 1056
+wait 0.8
+click 1727 775
+wait 0.8
+key 1
+wait 0.5
+# petit ecran : bouton sans champ, le champ est dans le panneau
+screen 1366 768
+wait 1.5
+click 500 744
+wait 0.8
+shot 24-petit-bouton
+key 125+31
+wait 0.5
+key 125+31
+wait 0.6
+type rapport
+wait 0.6
+shot 25-petit
+key 1
+wait 0.5
+shot 26-petit-echap

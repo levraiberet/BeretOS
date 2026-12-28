@@ -1,0 +1,14 @@
+wait 1
+ouvre editeur
+wait 1
+type bonjour
+key 56+33
+wait 1
+shot 1-bloc
+key 1
+ouvre calc
+wait 1
+shot 2-calc
+ouvre paint
+wait 1
+shot 3-paint

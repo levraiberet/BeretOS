@@ -1,0 +1,34 @@
+#!/bin/sh
+# atelier [commande...] : lance un programme des logiciels du SSD (vim, gcc, firefox...), sans argument un terminal.
+# Les logiciels sont dans un fichier compresse lu a la demande. Ce qu'on y ajoute (apk add) reste sur le SSD.
+# Memes /data, /root et /tmp que le systeme. Code 3 : logiciels absents.
+L=/data/logiciels/logiciels.sqsh R=/atelier
+T=
+[ "$1" = --terminal ] && { T=1; shift; } # le terminal s'ouvre toujours, meme sans SSD
+absents() { [ -n "$T" ] && exec bash -l; echo "$1" >&2; exit 3; }
+[ -s $L ] || absents "Logiciels absents du SSD ($L)."
+
+prepare() {
+	b=/run/beretos/logiciels
+	a=/data/logiciels/ajouts/$(stat -c %s-%Y $L)
+	mkdir -p $b $R $a/haut $a/travail
+	mountpoint -q $b || mount -t squashfs -o ro,loop $L $b || return
+	mountpoint -q $R || mount -t overlay -o lowerdir=$b,upperdir=$a/haut,workdir=$a/travail overlay $R || return
+	for d in dev proc sys run tmp root data mnt/bulk; do
+		mkdir -p $R/$d
+		mountpoint -q $R/$d || mount --rbind /$d $R/$d || return
+	done
+	# hosts : sans le nom de la machine, Firefox attendait 10 s un serveur de noms au lancement.
+	for f in resolv.conf hosts; do touch $R/etc/$f; mount --bind /etc/$f $R/etc/$f || return; done
+	[ -s $R/etc/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > $R/etc/machine-id
+	touch /run/beretos/atelier.pret
+}
+if [ ! -e /run/beretos/atelier.pret ]; then
+	exec 9> /run/beretos/atelier.verrou
+	flock 9
+	[ -e /run/beretos/atelier.pret ] || prepare || absents "Logiciels du SSD illisibles."
+	exec 9>&-
+fi
+export DOSSIER=$PWD
+# pivot_root et non chroot : le bac a sable de Firefox et les espaces de noms marchent alors normalement.
+exec unshare -m sh -c 'cd /atelier && pivot_root . mnt/ancien && exec /usr/local/bin/entree "$@"' atelier "$@"

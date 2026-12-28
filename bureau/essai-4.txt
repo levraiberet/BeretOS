@@ -1,0 +1,59 @@
+# Fichiers : dossier, renommage ; editeur : texte, annuler, enregistrer ; calculatrice ; formulaire ; theme clair puis sombre
+sh mkdir -p /tmp/z && rm -rf /tmp/z/* /data/beretos && echo "bonjour le monde" > /tmp/z/note.txt
+wait 1
+ouvre editeur
+wait 0.6
+type Bonjour, ceci est un essai.
+key 28
+type 2e ligne
+wait 0.2
+shot a-editeur-nom
+# Ctrl+S : choix du nom ; Ctrl+Retour arriere efface le nom propose, puis le chemin complet
+key 29+31
+wait 0.3
+key 29+14
+key 29+14
+key 29+14
+key 29+14
+key 29+14
+key 29+14
+key 29+14
+key 29+14
+type /tmp/z/essai.txt
+key 28
+wait 0.4
+sh cat /tmp/z/essai.txt
+shot b-editeur-enregistre
+# modification puis fermeture de l'onglet : le Bloc-notes demande quoi faire
+type fin
+key 29+44
+wait 0.3
+shot c-non-enregistre
+key 1
+wait 0.2
+key 56+62
+wait 0.3
+ouvre calculatrice
+wait 0.6
+type (12,5+7,5)*3/4
+key 28
+wait 0.2
+shot d-calculatrice
+key 56+62
+wait 0.2
+ouvre conteneurs
+wait 1
+click 1292 302
+wait 0.3
+type postgres:17
+key 15
+type base
+shot e-formulaire
+click 1776 1056
+wait 0.3
+click 1727 775
+wait 0.4
+shot f-clair
+click 1727 775
+wait 0.4
+shot g-sombre

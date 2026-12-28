@@ -1,0 +1,50 @@
+# Alt+Tab apres reduction : la fenetre du dessus reduite (Super+Bas) doit revenir. Puis avec trois
+# fenetres, puis avec toutes les fenetres reduites (Suivi est deja
+# ouverte au demarrage : quatre a reduire). 56 = Alt, 15 = Tab, 125 = Super, 108 = Bas
+wait 1.5
+ouvre fichiers
+wait 0.3
+ouvre calculatrice
+wait 0.5
+shot 1-deux
+key 125+108
+wait 0.5
+shot 2-deux-reduite
+kdown 56
+key 15
+kup 56
+wait 0.5
+shot 3-deux-revenue
+ouvre editeur
+wait 0.5
+key 125+108
+wait 0.5
+shot 4-trois-reduite
+kdown 56
+key 15
+kup 56
+wait 0.5
+shot 5-trois-revenue
+key 125+108
+wait 0.4
+key 125+108
+wait 0.4
+key 125+108
+wait 0.4
+key 125+108
+wait 0.5
+shot 6-toutes-reduites
+kdown 56
+key 15
+kup 56
+wait 0.5
+shot 7-une-revenue
+# Miniatures : Alt maintenu, la fenetre reduite en dernier doit etre choisie
+key 125+108
+wait 0.4
+kdown 56
+key 15
+wait 0.3
+shot 8-miniatures
+kup 56
+wait 0.4

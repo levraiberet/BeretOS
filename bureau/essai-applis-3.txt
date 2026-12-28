@@ -1,0 +1,46 @@
+# Editeur (fermeture) et terminal a onglets
+screen 1280 800
+sh mkdir -p /data/essai; printf 'bonjour\n' > /data/essai/note.txt; printf '#!/bin/sh\n[ "$1" = --terminal ] && exec /bin/sh\nexit 3\n' > /essai/atelier; chmod +x /essai/atelier
+wait 1
+key 56+62
+ouvre editeur
+wait 0.6
+type un texte a garder
+key 56+62
+wait 0.4
+shot e3-fermeture
+key 1
+wait 0.2
+key 56+62
+wait 0.2
+key 15
+key 15
+key 28
+wait 0.4
+shot e4-ferme
+ouvre terminal
+wait 1
+type ls --color=always /
+key 28
+wait 0.6
+shot t1-terminal
+key 29+42+20
+wait 1
+type seq 1 100
+key 28
+wait 0.8
+key 42+104
+wait 0.3
+shot t2-onglets
+key 29+42+17
+wait 0.5
+shot t3-un-onglet
+type sleep 30
+key 28
+wait 0.4
+key 56+62
+wait 0.4
+shot t4-question
+key 28
+wait 0.5
+shot t5-ferme

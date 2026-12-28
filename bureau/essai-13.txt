@@ -1,0 +1,44 @@
+# Apercu au survol de la barre (et son bouton fermer), fermeture animee des menus, historique des
+# notifications dans le calendrier, barre de progression sans fin (essai-dialogue.sed)
+wait 1.5
+ouvre fichiers
+ouvre calculatrice
+wait 0.6
+move 1010 1056
+wait 0.8
+shot 1-apercu
+move 1010 950
+wait 0.3
+shot 2-apercu-garde
+move 300 400
+wait 0.3
+shot 3-apercu-parti
+key 125
+wait 0.4
+key 1
+wait 0.04
+shot 4-fermeture
+wait 0.3
+shot 5-ferme
+sh true
+click 1862 1056
+wait 0.4
+shot 6-calendrier
+key 1
+# une notification (celle de la mesure), son historique, puis Effacer ; l'apercu : clic puis fermer
+key 125+42+39
+wait 7
+click 1862 1056
+wait 0.4
+shot 7-historique
+key 1
+move 1010 1056
+wait 0.8
+click 1010 930
+wait 0.5
+shot 8-apercu-clic
+move 1010 1056
+wait 0.8
+click 1098 864
+wait 0.5
+shot 9-apercu-ferme

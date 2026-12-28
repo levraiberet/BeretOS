@@ -1,0 +1,17 @@
+#!/bin/sh
+# beretos-affichage off|on|etat : sans bureau (commandes par SSH, conteneurs) ou avec. Le choix reste apres un redemarrage.
+# Coupe : ni bureau, ni rendu, ni Firefox garde en memoire. BeretOS.exe le rallume en se connectant, jusqu'au
+# prochain redemarrage ou au prochain « off ».
+K=/run/beretos/affichage-coupe G=/data/beretos/affichage-coupe
+case ${1:-etat} in
+off)
+	mkdir -p /data/beretos; touch $G $K
+	p=$(pidof beretos-bureau) && kill $p
+	i=0; while pidof beretos-bureau > /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	! pidof beretos-bureau > /dev/null || { echo "Le bureau ne s'arrete pas." >&2; exit 1; }
+	echo "Affichage coupe.";;
+on) rm -f $G $K; echo "Affichage en marche.";;
+demarrage) [ ! -e $G ] || { touch $K; p=$(pidof beretos-bureau) && kill $p; };;
+etat) if [ -e $K ]; then echo coupe; else echo "en marche"; fi;;
+*) echo "usage : beretos-affichage off|on|etat" >&2; exit 2;;
+esac

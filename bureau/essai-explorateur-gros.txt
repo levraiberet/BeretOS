@@ -1,0 +1,21 @@
+sh python3 /essai/essai-explorateur.py gros && echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Documents/Gros
+key 28
+wait 1.5
+shot 05-gros
+key 107
+wait 0.5
+shot 06-fin
+key 29+16
+wait 0.5
+shot 07-tout
+key 42+111
+wait 0.6
+shot 09-confirmer
+key 28
+wait 5
+sh echo reste:; ls /data/Documents/Gros | wc -l
+shot 10-vide

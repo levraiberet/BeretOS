@@ -1,0 +1,35 @@
+# Version 0.3 : menu, reglages rapides, calendrier, fichiers, editeur, calculatrice, teintes
+wait 1.5
+key 125
+wait 0.3
+shot 1-menu
+key 46
+wait 0.1
+shot 2-recherche
+key 1
+click 1776 1056
+wait 0.3
+shot 3-reglages
+key 1
+click 1862 1056
+wait 0.3
+shot 4-calendrier
+key 1
+ouvre conteneurs
+wait 1.2
+shot 5-app2
+ouvre fichiers
+wait 0.8
+shot 6-app3
+ouvre terminal
+wait 0.8
+shot 7-app4
+ouvre editeur
+wait 0.8
+shot 8-app5
+ouvre calculatrice
+wait 0.8
+shot 9-app6
+key 56+15
+wait 0.2
+shot 10-tab

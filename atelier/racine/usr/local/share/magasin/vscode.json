@@ -1,0 +1,19 @@
+{
+  "editor.cursorBlinking": "solid",
+  "editor.smoothScrolling": false,
+  "editor.minimap.enabled": false,
+  "editor.occurrencesHighlight": "off",
+  "workbench.reduceMotion": "on",
+  "workbench.startupEditor": "none",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.colorTheme": "Default Dark Modern",
+  "terminal.integrated.gpuAcceleration": "off",
+  "terminal.integrated.cursorBlinking": false,
+  "window.titleBarStyle": "native",
+  "window.menuBarVisibility": "compact",
+  "workbench.welcomePage.experimentalOnboarding": false,
+  "security.workspace.trust.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "git.autofetch": false
+}

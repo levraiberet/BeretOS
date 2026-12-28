@@ -1,0 +1,1217 @@
+wait 1
+key 60
+ouvre calculatrice
+key 25
+click 734 771
+ouvre fichiers
+key 40
+key 6
+key 10
+key 5
+click 373 178
+click 952 539
+click 1376 318
+wheel -1
+click 661 482
+click 1344 672
+click 1352 840
+wheel 3
+key 8
+key 36
+key 35
+click 1212 315
+key 44
+key 52
+key 17
+move 1320 662
+down
+move 1055 724
+up
+key 51
+key 52
+click 1441 891
+move 754 482
+down
+move 1668 340
+up
+key 20
+key 2
+click 1332 725
+move 1561 752
+down
+move 832 638
+up
+key 3
+move 1576 227
+down
+move 1606 699
+up
+key 109
+key 29+45
+ouvre suivi
+click 764 848
+key 29+45
+key 56+15
+key 17
+key 60
+click 365 208
+click 652 405
+key 57
+ouvre conteneurs
+ouvre suivi
+click 561 982
+key 104
+wheel -3
+click 388 963
+key 125+103
+key 28
+click 1560 792
+key 29+44
+click 1300 181
+click 1429 934
+key 106
+key 44
+key 125+103
+move 761 245
+down
+move 1353 647
+up
+key 108
+click 561 680
+key 40
+move 971 297
+down
+move 1790 698
+up
+click 1541 579
+key 56+15
+key 18
+ouvre fichiers
+click 1228 800
+click 364 402
+click 1210 225
+click 1510 383
+key 36
+click 1166 435
+wheel -3
+click 1087 568
+click 1348 891
+ouvre conteneurs
+ouvre fichiers
+key 29+45
+click 1366 835
+move 934 698
+down
+move 1314 778
+up
+click 730 896
+key 47
+move 1490 755
+down
+move 104 856
+up
+key 104
+key 2
+click 1363 271
+key 23
+key 37
+click 1144 253
+ouvre terminal
+key 103
+key 60
+click 1295 624
+click 1505 778
+ouvre editeur
+ouvre editeur
+key 15
+click 1304 346
+ouvre calculatrice
+click 1248 293
+key 40
+key 18
+click 29 1056
+key 32
+key 42+106
+key 108
+key 53
+key 4
+click 1236 294
+key 20
+move 1278 886
+down
+move 1490 858
+up
+key 23
+click 620 650
+key 11
+click 472 749
+key 29+47
+ouvre fichiers
+key 56+62
+key 1
+key 105
+click 1796 1056
+click 974 599
+click 887 264
+click 1167 248
+click 809 882
+move 647 311
+down
+move 944 480
+up
+click 1034 951
+key 56+62
+move 360 759
+down
+move 784 369
+up
+click 409 644
+click 819 877
+key 45
+key 53
+click 1421 488
+key 57
+key 42+103
+wheel -1
+click 1083 800
+key 30
+move 1254 815
+down
+move 363 193
+up
+ouvre terminal
+key 39
+key 29+47
+click 1442 935
+key 21
+key 109
+move 1553 291
+down
+move 17 889
+up
+move 1351 729
+down
+move 355 956
+up
+key 15
+click 1294 695
+key 1
+key 3
+key 32
+move 1329 621
+down
+move 56 163
+up
+key 34
+click 1128 411
+key 56+15
+ouvre systeme
+click 1251 841
+click 321 439
+wheel -3
+click 1401 541
+wheel -1
+key 25
+move 573 645
+down
+move 1412 619
+up
+ouvre calculatrice
+click 939 819
+key 7
+key 29+46
+move 731 550
+down
+move 1221 306
+up
+key 29+46
+click 777 618
+wheel 1
+ouvre conteneurs
+ouvre journal
+key 42+106
+click 458 492
+move 640 659
+down
+move 905 597
+up
+move 574 885
+down
+move 905 442
+up
+key 31
+click 787 630
+click 1065 339
+click 577 388
+click 1427 798
+click 1000 437
+key 5
+key 31
+key 23
+wheel -3
+click 1109 645
+click 1024 601
+move 681 472
+down
+move 776 260
+up
+key 29+45
+click 1035 228
+key 48
+ouvre calculatrice
+click 1517 549
+wheel 3
+key 125+103
+click 713 660
+ouvre fichiers
+key 32
+click 1160 519
+click 1001 342
+click 791 895
+key 33
+key 60
+key 125+108
+key 48
+click 856 285
+click 1481 269
+click 1550 554
+click 410 551
+key 3
+key 30
+wheel -3
+key 9
+key 4
+key 51
+click 1090 687
+move 521 612
+down
+move 1211 262
+up
+ouvre fichiers
+ouvre editeur
+move 318 409
+down
+move 217 718
+up
+click 351 300
+click 488 494
+key 52
+ouvre systeme
+click 1286 292
+wheel -1
+key 10
+ouvre terminal
+wheel -3
+key 7
+click 1382 394
+click 1867 1056
+ouvre conteneurs
+click 1255 366
+key 42+106
+key 33
+key 40
+key 8
+move 633 673
+down
+move 215 310
+up
+key 107
+click 713 454
+click 594 587
+click 1796 1056
+key 29+47
+wheel 3
+click 1380 933
+move 873 384
+down
+move 861 281
+up
+key 29+45
+ouvre terminal
+click 1101 743
+ouvre fichiers
+key 19
+key 53
+wheel -1
+key 30
+ouvre terminal
+key 56+15
+key 10
+key 29+46
+key 52
+key 107
+click 964 867
+key 7
+wheel 3
+key 105
+move 549 801
+down
+move 1438 557
+up
+key 103
+click 982 417
+wheel 3
+key 102
+click 563 859
+click 1216 615
+key 39
+move 821 779
+down
+move 390 975
+up
+click 1261 737
+click 444 324
+click 1582 632
+click 1560 819
+key 29+31
+key 25
+key 9
+key 24
+ouvre suivi
+click 941 209
+click 824 961
+key 33
+key 15
+click 337 439
+key 29+31
+click 632 771
+key 1
+key 50
+key 57
+move 786 304
+down
+move 1156 612
+up
+key 29+14
+click 985 755
+key 40
+wheel -1
+key 60
+click 810 291
+key 40
+key 29+30
+key 40
+click 1078 441
+click 758 206
+wheel -3
+key 10
+key 111
+click 1181 561
+click 858 253
+click 1039 682
+key 4
+key 51
+key 42+103
+click 360 640
+ouvre fichiers
+click 794 700
+ouvre fichiers
+key 29+45
+key 10
+ouvre fichiers
+click 587 184
+click 849 634
+ouvre calculatrice
+key 29+47
+key 29+45
+key 34
+click 864 974
+move 879 671
+down
+move 1229 306
+up
+ouvre calculatrice
+click 1596 158
+click 1394 882
+ouvre conteneurs
+key 5
+key 48
+click 791 959
+click 1556 196
+ouvre calculatrice
+key 23
+ouvre suivi
+key 42+103
+click 1037 263
+key 1
+click 1426 344
+ouvre journal
+ouvre editeur
+key 42+103
+ouvre journal
+click 559 308
+click 1241 902
+click 1471 337
+move 1201 597
+down
+move 1227 913
+up
+click 1517 280
+key 56+62
+ouvre fichiers
+key 45
+wheel 1
+key 53
+move 1166 595
+down
+move 551 449
+up
+click 1595 182
+key 108
+click 349 710
+move 835 852
+down
+move 554 506
+up
+move 1235 523
+down
+move 1068 945
+up
+key 17
+wheel -1
+move 1040 579
+down
+move 224 1035
+up
+key 17
+key 39
+ouvre systeme
+key 51
+ouvre journal
+move 1042 720
+down
+move 714 339
+up
+click 1733 1056
+click 1321 875
+key 125+108
+click 940 734
+key 24
+key 19
+key 14
+click 382 361
+move 534 160
+down
+move 1714 742
+up
+click 948 900
+click 966 951
+ouvre systeme
+click 782 605
+key 103
+click 920 655
+click 29 1056
+ouvre journal
+move 1556 155
+down
+move 1792 987
+up
+key 107
+click 1553 485
+click 920 949
+key 3
+move 872 237
+down
+move 1031 437
+up
+key 16
+click 1061 970
+click 795 702
+key 42+103
+click 1259 393
+click 844 751
+click 631 151
+click 1268 907
+click 668 843
+click 1543 336
+key 28
+key 56+15
+key 42+106
+ouvre conteneurs
+move 703 339
+down
+move 559 809
+up
+key 103
+ouvre conteneurs
+click 1469 523
+move 549 227
+down
+move 947 360
+up
+click 1867 1056
+key 1
+click 1290 700
+ouvre editeur
+click 355 710
+key 107
+ouvre fichiers
+click 931 625
+key 106
+key 51
+key 125+103
+key 34
+key 29+45
+key 125+103
+key 42+103
+ouvre conteneurs
+click 1063 943
+ouvre fichiers
+click 1167 900
+key 25
+wheel -3
+key 33
+key 15
+key 111
+click 1867 1056
+key 35
+move 904 454
+down
+move 130 308
+up
+key 29+44
+ouvre conteneurs
+key 35
+key 125+103
+key 9
+click 1733 1056
+key 29+14
+key 29+46
+key 48
+click 376 492
+click 1318 818
+wheel -1
+wheel -3
+key 106
+click 1867 1056
+click 1733 1056
+key 10
+key 29+30
+ouvre fichiers
+click 1572 840
+key 9
+key 29+31
+move 786 844
+down
+move 932 831
+up
+move 942 387
+down
+move 97 705
+up
+ouvre suivi
+wheel 1
+click 792 495
+click 389 293
+click 567 895
+key 125+106
+click 513 810
+click 1172 624
+ouvre journal
+ouvre conteneurs
+key 109
+click 694 964
+key 30
+key 125+108
+click 845 979
+click 776 679
+key 25
+click 1152 660
+move 1091 451
+down
+move 805 354
+up
+key 46
+click 1480 621
+wheel 1
+wheel -3
+click 1144 746
+move 483 663
+down
+move 1108 963
+up
+wheel 1
+click 747 528
+key 42+103
+key 48
+click 1733 1056
+move 632 222
+down
+move 630 933
+up
+click 29 1056
+key 104
+click 1432 193
+click 364 550
+wheel 1
+click 630 894
+click 753 355
+key 29+14
+move 822 714
+down
+move 569 536
+up
+click 1569 559
+move 404 207
+down
+move 1603 1004
+up
+click 963 449
+key 106
+move 677 607
+down
+move 97 425
+up
+click 1210 420
+key 18
+ouvre calculatrice
+ouvre terminal
+click 1284 287
+click 907 225
+key 125+108
+key 111
+click 435 694
+key 103
+ouvre terminal
+key 9
+move 1554 854
+down
+move 1207 675
+up
+ouvre suivi
+ouvre suivi
+key 8
+ouvre suivi
+click 545 168
+key 103
+key 21
+ouvre fichiers
+click 784 372
+key 48
+wheel -3
+key 29+45
+click 797 198
+click 784 846
+key 28
+click 552 747
+click 795 438
+click 470 812
+click 569 733
+key 17
+key 36
+move 682 365
+down
+move 437 792
+up
+click 473 384
+key 25
+key 23
+wheel 1
+key 106
+key 29+46
+key 5
+key 35
+click 1577 582
+key 47
+key 29+47
+key 104
+key 29+14
+key 29+31
+ouvre conteneurs
+key 2
+ouvre journal
+click 1067 685
+key 48
+key 29+45
+click 931 597
+click 1796 1056
+move 966 151
+down
+move 1495 92
+up
+ouvre terminal
+click 1205 664
+key 107
+click 457 183
+ouvre journal
+ouvre journal
+key 108
+key 108
+click 709 998
+click 871 681
+key 20
+ouvre fichiers
+key 24
+click 1545 238
+click 362 156
+key 51
+move 1500 152
+down
+move 1723 465
+up
+key 32
+key 16
+key 21
+key 29+44
+click 697 236
+click 867 657
+key 20
+key 56+62
+key 38
+click 759 352
+key 49
+ouvre journal
+key 30
+key 60
+move 1179 620
+down
+move 1486 489
+up
+key 45
+wheel -3
+key 8
+key 20
+ouvre editeur
+click 1160 395
+key 125+106
+key 17
+key 108
+click 562 549
+key 105
+key 56+15
+key 106
+ouvre terminal
+ouvre editeur
+wheel -1
+click 1013 840
+ouvre journal
+key 125+105
+ouvre editeur
+click 1592 363
+key 60
+key 42+106
+key 8
+key 50
+key 103
+ouvre journal
+key 8
+click 1169 250
+move 1379 824
+down
+move 349 355
+up
+click 597 883
+wheel -3
+move 356 492
+down
+move 1487 111
+up
+key 20
+key 40
+click 1527 759
+key 29+31
+ouvre terminal
+click 1796 1056
+key 111
+key 42+106
+key 111
+click 425 163
+key 3
+click 606 871
+ouvre journal
+ouvre fichiers
+wheel -1
+ouvre editeur
+click 867 626
+key 42+106
+click 307 778
+key 29+47
+click 1172 581
+key 21
+click 310 410
+ouvre fichiers
+key 34
+click 488 714
+click 994 200
+ouvre editeur
+click 596 412
+click 1349 713
+key 9
+click 1459 483
+move 1504 718
+down
+move 953 885
+up
+key 57
+click 1369 303
+ouvre journal
+move 1488 232
+down
+move 1525 846
+up
+click 1565 423
+key 2
+ouvre systeme
+key 36
+key 102
+key 57
+ouvre editeur
+key 23
+key 105
+key 25
+click 807 994
+key 5
+click 1069 551
+click 842 336
+key 28
+click 707 338
+click 868 733
+click 989 548
+key 103
+ouvre terminal
+click 542 538
+click 862 355
+key 105
+key 46
+key 33
+ouvre systeme
+key 9
+key 52
+click 852 984
+key 42+103
+click 785 795
+key 4
+key 107
+key 38
+ouvre editeur
+key 30
+click 1598 577
+ouvre conteneurs
+key 125+106
+click 1390 380
+key 15
+ouvre editeur
+wheel 1
+move 599 343
+down
+move 469 242
+up
+click 1295 927
+move 1595 860
+down
+move 1585 1049
+up
+click 606 617
+click 1164 952
+wheel -1
+key 29+14
+key 7
+click 1209 286
+key 36
+key 105
+click 1059 861
+key 7
+key 42+106
+key 48
+click 746 970
+click 585 944
+key 16
+key 15
+ouvre systeme
+ouvre terminal
+key 1
+wheel 1
+click 668 763
+key 24
+key 31
+click 1589 159
+key 52
+key 103
+click 642 336
+click 542 615
+click 756 230
+click 496 424
+click 492 355
+key 109
+click 803 986
+move 744 224
+down
+move 281 166
+up
+click 697 371
+click 1275 516
+key 104
+click 1332 433
+wheel -3
+ouvre fichiers
+click 799 390
+key 17
+key 48
+click 934 826
+ouvre systeme
+key 25
+click 1494 256
+key 8
+key 44
+key 105
+key 4
+key 29+46
+ouvre systeme
+move 395 864
+down
+move 1357 354
+up
+key 34
+click 1554 478
+key 51
+key 46
+click 569 965
+wheel -1
+click 735 802
+click 393 199
+click 1121 708
+key 125+108
+click 564 938
+ouvre journal
+click 604 340
+key 24
+key 29+45
+ouvre terminal
+click 700 268
+click 790 494
+ouvre fichiers
+click 379 686
+key 17
+click 1733 1056
+key 16
+key 49
+ouvre journal
+click 1299 683
+key 104
+key 16
+ouvre suivi
+move 1516 169
+down
+move 1550 886
+up
+ouvre journal
+click 1263 255
+click 445 767
+key 9
+click 352 640
+click 946 779
+click 1217 936
+click 1562 774
+click 1305 465
+key 29+47
+ouvre journal
+key 30
+ouvre suivi
+click 608 515
+key 34
+key 56+62
+ouvre conteneurs
+key 125+103
+wheel -1
+ouvre editeur
+key 105
+click 476 466
+move 1239 321
+down
+move 1554 120
+up
+key 16
+click 817 861
+key 33
+click 1466 617
+click 884 463
+key 107
+ouvre calculatrice
+move 1423 162
+down
+move 1380 265
+up
+key 36
+click 1273 677
+ouvre calculatrice
+key 125+105
+click 842 300
+key 108
+key 29+31
+click 551 676
+key 34
+click 820 474
+move 925 554
+down
+move 576 140
+up
+ouvre systeme
+click 29 1056
+key 19
+key 38
+key 49
+key 105
+key 102
+ouvre systeme
+key 103
+click 1420 900
+key 17
+key 8
+key 1
+key 24
+key 125+103
+click 1252 373
+key 22
+move 459 305
+down
+move 1003 104
+up
+click 857 759
+ouvre suivi
+wheel 1
+click 1325 932
+key 14
+click 1010 375
+click 412 503
+click 1547 671
+click 545 938
+key 103
+key 50
+click 1205 474
+key 23
+key 31
+click 1418 724
+click 404 429
+key 30
+move 1441 579
+down
+move 1839 585
+up
+key 57
+key 56+15
+click 1131 524
+wheel -3
+key 19
+key 52
+click 1403 966
+key 20
+click 1540 697
+key 29+45
+key 45
+key 106
+key 46
+key 31
+click 1234 719
+click 1252 487
+key 44
+click 1450 690
+key 53
+click 702 816
+key 50
+key 107
+ouvre journal
+key 125+103
+click 1070 314
+key 40
+key 14
+click 1593 464
+ouvre conteneurs
+click 843 451
+key 106
+key 108
+click 903 856
+key 39
+key 47
+click 1489 187
+key 4
+wheel -1
+click 1263 702
+wheel -3
+key 48
+click 963 426
+wheel 3
+ouvre conteneurs
+key 109
+ouvre systeme
+ouvre fichiers
+key 15
+key 34
+click 1276 779
+wheel 1
+ouvre terminal
+key 53
+key 11
+ouvre journal
+move 1165 518
+down
+move 349 415
+up
+key 40
+click 1155 987
+click 1107 676
+click 562 648
+wheel -1
+key 57
+click 393 992
+ouvre fichiers
+move 1198 247
+down
+move 1789 233
+up
+key 30
+ouvre editeur
+key 8
+click 904 609
+click 687 916
+click 822 958
+wheel -3
+key 108
+click 1150 469
+key 52
+key 34
+key 20
+click 1583 753
+key 125+106
+click 1582 526
+ouvre systeme
+click 1066 898
+key 10
+move 711 899
+down
+move 581 72
+up
+key 28
+key 29+31
+ouvre suivi
+click 683 670
+key 35
+wheel -3
+ouvre terminal
+key 21
+click 1144 207
+click 1010 391
+click 1125 595
+key 104
+key 40
+key 21
+key 40
+key 39
+click 515 699
+click 535 185
+ouvre terminal
+move 811 300
+down
+move 1874 746
+up
+key 34
+key 28
+wheel 1
+key 102
+key 125+108
+key 18
+move 1376 737
+down
+move 988 357
+up
+key 125+105
+ouvre terminal

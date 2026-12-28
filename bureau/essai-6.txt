@@ -1,0 +1,73 @@
+# Firefox reel. Fenetre 1280x800 en 320,116 ; page locale essai-page.html
+wait 1
+key 56+62
+ouvre firefox
+wait 18
+key 29+38
+type file:///essai/essai-page.html
+key 28
+wait 2
+# saisie : accent mort et direct, majuscule
+shot 0-page
+click 480 242
+type Bonjour
+key 57
+key 26
+key 18
+type é
+wait 0.5
+shot a-saisie
+# copier depuis Firefox, liste deroulante
+key 29+16
+key 29+46
+wait 0.4
+click 800 262
+wait 0.8
+shot b-liste
+key 108
+key 28
+wait 0.4
+rclick 900 600
+wait 0.8
+shot c-clic-droit
+key 1
+wait 0.3
+click 1576 180
+wait 1
+shot d-menu
+key 1
+wait 0.3
+move 900 700
+wheel -3
+wait 0.6
+shot e-defile
+# deplacer par la barre d'onglets, agrandir, plein ecran
+move 1000 138
+down
+move 1100 200
+move 1200 260
+up
+wait 0.5
+shot f-deplacee
+key 125+103
+wait 1.2
+shot g-agrandie
+key 87
+wait 2.5
+shot h-plein-ecran
+key 87
+wait 1.5
+key 125+108
+wait 1.2
+shot i-retour
+# coller dans l'editeur du bureau
+ouvre editeur
+wait 0.6
+key 29+47
+wait 0.3
+shot j-colle
+key 56+15
+wait 0.4
+key 56+62
+wait 3
+shot k-fermee

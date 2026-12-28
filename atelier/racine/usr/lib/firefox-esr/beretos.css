@@ -1,0 +1,12 @@
+/* Boutons de fenetre de Windows 11 : 46 px, sans rond, fermer en rouge. Le dessin est un masque : il prend la couleur du theme. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  .titlebar-button { width: 46px !important; min-height: 32px !important; margin: 0 !important; padding: 0 !important; justify-content: center !important; border-radius: 0 !important; }
+  .titlebar-button > .toolbarbutton-icon { width: 10px !important; height: 10px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+    background: currentColor !important; opacity: 1 !important; mask-repeat: no-repeat !important; mask-position: center !important; mask-size: 10px 10px !important; }
+  .titlebar-button:hover { background-color: color-mix(in srgb, currentColor 10%, transparent) !important; }
+  .titlebar-close:hover { background-color: #c42b1c !important; color: #fff !important; }
+  .titlebar-min > .toolbarbutton-icon { mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='black'><path d='M0 5.5h10'/></svg>") !important; }
+  .titlebar-max > .toolbarbutton-icon { mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='black'><rect x='.5' y='.5' width='9' height='9' rx='1.5'/></svg>") !important; }
+  .titlebar-restore > .toolbarbutton-icon { mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='black'><path d='M0.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2'/></svg>") !important; }
+  .titlebar-close > .toolbarbutton-icon { mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='black'><path d='M.5 .5l9 9M9.5 .5l-9 9'/></svg>") !important; }
+}

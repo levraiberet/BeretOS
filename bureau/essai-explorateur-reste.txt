@@ -1,0 +1,53 @@
+# liste en defilement horizontal, clic sur Annuler, desepingler
+sh python3 /essai/essai-explorateur.py gros && cd /data/Documents/Gros && for f in *.txt; do head -c 4000 /dev/urandom > "$f"; done; echo ok
+ouvre fichiers
+wait 0.8
+key 29+38
+type /data/Documents/Gros
+key 28
+wait 1.5
+# vue Liste par le menu Afficher
+key 29+38
+type /data/Documents/Gros
+key 28
+wait 0.5
+key 29+42+6
+wait 0.8
+shot 01-liste
+move 900 600
+wheel -10
+wait 0.5
+shot 02-liste-defile
+key 107
+wait 0.5
+shot 03-liste-fin
+key 102
+# annuler au clic une copie en cours
+wait 0.3
+key 29+38
+type /data/Documents
+key 28
+wait 0.5
+type gros
+key 29+46
+key 29+38
+type /data/Bureau
+key 28
+wait 0.4
+key 29+47
+wait 0.7
+click 1125 582
+wait 1.5
+sh echo annulee:; ls /data/Bureau/Gros 2>/dev/null | wc -l; ls -a /data/Bureau/Gros 2>/dev/null | grep -c partiel; ls /data/Documents/Gros | wc -l
+shot 05-annulee
+# desepingler Images par le menu du volet
+rclick 482 469
+wait 0.4
+shot 06-menu-volet
+key 108
+key 108
+key 108
+key 28
+wait 0.6
+sh echo epingles:; cat /data/beretos/epingles
+shot 07-desepingle

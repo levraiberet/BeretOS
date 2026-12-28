@@ -1,0 +1,55 @@
+# Conteneurs : telechargement, formulaire, refus, console (avec faux-podman).
+screen 1024 600
+sh rm -f /essai/podman.log; printf '#!/bin/sh\n[ "$1" = --terminal ] && exec /bin/sh\nexit 3\n' > /essai/atelier; chmod +x /essai/atelier
+wait 1
+key 56+62
+ouvre conteneurs
+wait 1
+click 222 81
+wait 0.6
+type alpine:3 --option
+key 28
+wait 0.4
+shot n1-telechargement
+wait 1.5
+shot n2-telecharge
+click 863 81
+wait 0.2
+click 133 81
+wait 0.4
+click 863 81
+wait 0.4
+type nginx
+key 15
+type occupe
+key 28
+wait 0.8
+shot n3-refus
+key 14
+key 14
+key 14
+key 14
+key 14
+key 14
+type site
+key 15
+type 8080:80 443:443
+key 15
+type /data/site:/srv
+key 15
+type A=1 B=2
+wait 0.3
+shot n4-formulaire
+key 28
+wait 1
+shot n5-lance
+sh cat /essai/podman.log | grep -E '^(pull|run)'
+click 500 170
+wait 0.3
+click 410 502
+wait 2
+type echo dedans
+key 28
+wait 0.6
+shot n6-console
+sh grep ^exec /essai/podman.log

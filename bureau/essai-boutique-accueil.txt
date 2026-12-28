@@ -1,0 +1,20 @@
+# Accueil, Applications, Jeux, suggestions, fiche
+sh atelier magasin icones
+wait 1
+ouvre magasin
+wait 3
+shot 01-accueil
+click 418 270
+wait 0.8
+shot 02-applications
+click 418 333
+wait 0.8
+shot 03-jeux
+click 997 199
+type vid
+wait 0.8
+shot 04-suggestions
+key 108
+key 28
+wait 0.8
+shot 05-fiche
