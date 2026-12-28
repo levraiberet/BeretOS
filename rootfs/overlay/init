@@ -8,6 +8,8 @@ $b chmod 755 /
 $b mount -t devtmpfs devtmpfs /dev 2>/dev/null
 $b mkdir -p /newroot
 $b mount --bind / /newroot || exec $b sh
+# Programmes compresses (usr.sqsh) : environ 45 Mo en memoire au lieu de 155 ; ce qui sert est decompresse dans un cache que le noyau reprend.
+[ ! -f /usr.sqsh ] || $b mount -t squashfs -o loop,ro /usr.sqsh /newroot/usr || exec $b sh
 $b mount --move /dev /newroot/dev
 cd /newroot || exec $b sh
 $b mount --move . /

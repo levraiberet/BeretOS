@@ -138,7 +138,11 @@ chmod -R u+rwX "$R"
 # Jamais d'ecriture pour le groupe (sshd le refuse), sauf dossiers sticky.
 find "$R" ! -type l -perm /022 ! -perm -1000 -exec chmod go-w {} +
 
-# 6. Archive
+# 6. Archive : /usr, modules et micrologiciels dans une image compressee, montee par /init
+mv "$R/lib/modules" "$R/lib/firmware" "$R/usr/lib/"
+ln -s ../usr/lib/modules "$R/lib/modules"; ln -s ../usr/lib/firmware "$R/lib/firmware"
+mksquashfs "$R/usr" "$R/usr.sqsh" -comp zstd -Xcompression-level 19 -b 256K -all-root -noappend -no-progress -quiet
+rm -rf "${R:?}/usr"; mkdir "$R/usr"
 python3 -I "$HERE/mkcpio.py" "$R" "$W/rootfs.cpio"
 zstd -19 -T0 -q -f "$W/rootfs.cpio" -o "$OUT/rootfs.cpio.zst"
 mv "$W/rootfs.cpio" "$OUT/rootfs.cpio"

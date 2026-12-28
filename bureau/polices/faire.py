@@ -22,7 +22,9 @@ for i, n in enumerate(noms):
 for t in f["cmap"].tables: t.cmap = dict(code) if t.isUnicode() and t.format == 4 else {}
 f["cmap"].tables = [t for t in f["cmap"].tables if t.cmap]
 o = subset.Options(); o.layout_features = []; o.hinting = False; o.name_IDs = [0, 1, 2, 13, 14]
-s = subset.Subsetter(o); s.populate(unicodes=list(code)); s.subset(f); f.save(out + "/fluent.ttf")
+s = subset.Subsetter(o); s.populate(unicodes=list(code)); s.subset(f)
+for n in f.getGlyphOrder(): f["hmtx"][n] = (f["hmtx"][n][0], getattr(f["glyf"][n], "xMin", 0)) # Fluent les laisse a 0 : FreeType collerait chaque icone a gauche
+f.save(out + "/fluent.ttf")
 z = zipfile.ZipFile(src + "/Selawik_Release.zip")
 U = list(range(0x20, 0x7f)) + list(range(0xa0, 0x100)) + [0x152, 0x153, 0x178, 0x20ac, 0x2190, 0x2191, 0x2192, 0x2193] + list(range(0x2010, 0x2027))
 for a, b in (("selawk.ttf", "ui.ttf"), ("selawksb.ttf", "ui-bold.ttf")):

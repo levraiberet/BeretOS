@@ -17,6 +17,8 @@ Un système Linux sur mesure pour l'Intel NUC7i7BNH, avec son propre bureau faç
 
 Mémoire du bureau, en 1920 × 1080 avec un PC connecté : 34 Mo en 0.8.4, 15 Mo en 0.8.5 ; 19 Mo avec six applications ouvertes (mesures sur le NUC).
 
+Mémoire de tout le système au repos, telle que le Suivi l'affiche : 600 Mo en 0.8.5, environ 360 Mo en 0.8.6.
+
 Comparaison sur le même NUC, BeretOS 0.8.2 et Ubuntu Server 26.04 :
 
 | Mesure | BeretOS | Ubuntu |
