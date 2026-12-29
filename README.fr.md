@@ -4,7 +4,7 @@
 
 Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini PC : peu de mémoire, peu de watts, peu de bruit. Un seul fichier de 70 Mo charge tout le système en mémoire, avec son propre bureau, un hôte de conteneurs compatible Docker et un lanceur de programmes Windows.
 
-> Projet personnel et expérimental. La version 0.9 démarre dans des machines virtuelles qui émulent des PC Intel et AMD ; sur du vrai matériel, seule la 0.8.6 a servi, sur un mini PC. Ne remplacez pas votre système de tous les jours.
+> Projet personnel et expérimental. La version 0.9 tourne sur un vrai mini PC et démarre dans des machines virtuelles qui émulent des PC Intel et AMD. Le reste du matériel n'a pas été essayé. Ne remplacez pas votre système de tous les jours.
 
 ## Ce qui le distingue
 

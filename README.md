@@ -4,7 +4,7 @@
 
 A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory, few watts, no fan noise. One 70 MB file boots the whole system into RAM, with its own desktop, a Docker-compatible container host and a runner for Windows programs.
 
-> Experimental personal project. Version 0.9 boots in virtual machines emulating Intel and AMD PCs; on real hardware, only 0.8.6 has been used, on one mini PC. Do not replace your daily system with it.
+> Experimental personal project. Version 0.9 runs on one real mini PC and boots in virtual machines emulating Intel and AMD PCs. Other hardware is untested. Do not replace your daily system with it.
 
 ## What is different
 
@@ -38,21 +38,22 @@ beretos-options exe non          # one setting
 
 Measured on a 2017 mini PC (Core i7-7567U, 16 GB, SATA SSD). They will differ on yours.
 
-| | Before | With 0.9 changes |
-|---|---|---|
-| `podman run` of a small container, no network | 224 ms | 68 ms |
-| Windows event round trip, 32 other threads asleep | 62 µs, and could hang | 6 to 7 µs |
-| Local model Qwen3 0.6B Q8, writing | | 23 tokens/s (CPU), 17 (GPU) |
+| | BeretOS 0.8.6 | BeretOS 0.9 | Ubuntu Server 26.04 |
+|---|---|---|---|
+| `podman run` of a small container, no network | 224 ms | 62 ms | 171 ms |
+| Same, with a network | 409 ms | 204 ms | 259 ms |
+| `podman exec` | 199 ms | 83 ms | |
+| Windows event round trip, 32 other threads asleep | 62 µs, and could hang | 6 to 7 µs | |
 
-Ubuntu Server 26.04 on the same machine starts that container in 171 ms. The 0.9 figures come from its components installed on a running 0.8.6, not yet from a full 0.9 system.
+From kernel start to all health checks passing: 1.9 s. `free` reports 171 MB in use with the desktop running, not counting the system image, which also stays in RAM. Qwen3 0.6B (Q8) writes 23 tokens per second on the CPU and 17 on the integrated GPU.
 
-With the `serveur` profile, `free` reports 56 MB in use in a virtual machine with two containers running, not counting the system image itself, which also stays in RAM.
+With the `serveur` profile, `free` reports 56 MB in a virtual machine with two containers running.
 
-Other results from 0.8.2 against that Ubuntu, one run each: 680,000 context switches per second against 396,000; compilation at the same speed; idle power worse, 1.0 to 1.4 W for the CPU against 0.34 W. Idle memory of the full system in 0.8.6, desktop included: about 360 MB.
+Other results from 0.8.2 against that Ubuntu, one run each: 680,000 context switches per second against 396,000; compilation at the same speed; idle power worse, 1.0 to 1.4 W for the CPU against 0.34 W.
 
 ## Try it
 
-There is no ready-made image yet: you build it. On x86-64 Linux with user namespaces, `gcc`, `make`, `flex`, `bison`, `bc`, `cpio`, `zstd`, `squashfs-tools`, `gpg`, `python3`, the `libelf` and `openssl` headers, and the `linux-firmware` files. No root needed. So far the build has only run on one Ubuntu machine: please report what is missing on yours.
+Download `beretos.efi` from the [releases](https://github.com/levraiberet/BeretOS/releases), or build it. On x86-64 Linux with user namespaces, `gcc`, `make`, `flex`, `bison`, `bc`, `cpio`, `zstd`, `squashfs-tools`, `gpg`, `python3`, the `libelf` and `openssl` headers, and the `linux-firmware` files. No root needed. So far the build has only run on one Ubuntu machine: please report what is missing on yours.
 
 ```sh
 KWORK=/dev/shm/kernel deploy/construire.sh 0.9.0   # about 10 min on 24 cores
