@@ -8,7 +8,7 @@ Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini P
 
 ## Ce qui le distingue
 
-**Les programmes Windows sont des programmes comme les autres.** Le noyau reconnaît les `.exe` : `./outil.exe` marche depuis un terminal, un script ou `find -exec`. Ni Wine, ni émulateur, ni serveur en arrière-plan, ni fichier de Microsoft : le code du programme tourne directement sur le processeur, et les fonctions Windows qu'il appelle sont écrites en C au-dessus des appels Linux (`passerelle/`, environ 60 000 lignes). Chaque programme est enfermé par des espaces de noms et seccomp, et n'est jamais administrateur.
+**Les programmes Windows sont des programmes comme les autres.** Le noyau reconnaît les `.exe` : `./outil.exe` marche depuis un terminal, un script ou `find -exec`. Ni Wine, ni émulateur, ni serveur en arrière-plan, ni fichier de Microsoft : le code du programme tourne directement sur le processeur, et les fonctions Windows qu'il appelle sont écrites en C au-dessus des appels Linux (`passerelle/`, environ 60 000 lignes). Elle existe aussi [à part, pour toute distribution Linux](https://github.com/levraiberet/passerelle). Chaque programme est enfermé par des espaces de noms et seccomp, et n'est jamais administrateur.
 
 **Des conteneurs sans démon ni systemd.** `gardien`, un programme de 26 Ko qui dort au repos, remplace les deux : il ouvre l'API Docker à la demande, lance les vérifications de santé, remet les conteneurs en marche après un redémarrage et garde la base de Podman en mémoire, avec une copie atomique sur le disque.
 
