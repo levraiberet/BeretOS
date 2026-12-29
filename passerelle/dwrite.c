@@ -111,9 +111,9 @@ static FT_Face face_ft(int i) { // verrou tenu
 	static const char *const noms[P_N] = {"ui.ttf", "ui-bold.ttf", "mono.ttf"};
 	if (!ft && FT_Init_FreeType(&ft)) return NULL;
 	if (!faces[i]) {
-		const char *dir = getenv("BUREAU_DATA");
-		char p[600];
-		snprintf(p, sizeof p, "%s/%s", dir ? dir : "/usr/share/beretos", noms[i]);
+		const char *dossier_polices(void); // fenetre.c
+		char p[1200];
+		snprintf(p, sizeof p, "%s/%s", dossier_polices(), noms[i]);
 		if (FT_New_Face(ft, p, 0, &faces[i])) faces[i] = NULL;
 	}
 	return faces[i];

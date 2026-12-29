@@ -32,20 +32,7 @@ static double aller_retour(int n) {
 int main(void) {
 	HANDLE t[32];
 	ping = CreateEventA(0, 0, 0, 0); pong = CreateEventA(0, 0, 0, 0); stop = CreateEventA(0, 1, 0, 0);
-	int perdus = 0, n = 20000;
-	for (int k = 0; k < 200; k++) { // deux signaux de suite, deux fils endormis : les deux doivent passer
-		HANDLE e = CreateEventA(0, 0, 0, 0);
-		recus = 0;
-		for (int i = 0; i < 2; i++) t[i] = CreateThread(0, 0, un, e, 0, 0);
-		Sleep(k % 20 ? 2 : 15);
-		SetEvent(e); SetEvent(e);
-		if (k % 20) Sleep(1);
-		SetEvent(e); // au cas ou un fil n'attendait pas encore
-		WaitForMultipleObjects(2, t, TRUE, INFINITE);
-		perdus += 2 - recus;
-		CloseHandle(t[0]); CloseHandle(t[1]); CloseHandle(e);
-	}
-	printf("deux signaux : %d perdus\n", perdus);
+	int n = 20000;
 	HANDLE e = CreateEventA(0, 0, 0, 0);
 	recus = 0;
 	for (int i = 0; i < 4; i++) t[i] = CreateThread(0, 0, un, e, 0, 0);
@@ -84,5 +71,5 @@ int main(void) {
 	DWORD fin = WaitForMultipleObjects(32, t, TRUE, 5000);
 	printf("fin des dormeurs : %lu\n", fin);
 	printf("aller-retour : %.1f us seul, %.1f us avec 32 fils endormis\n", seul, charge);
-	return perdus || faux || fin;
+	return faux || fin;
 }

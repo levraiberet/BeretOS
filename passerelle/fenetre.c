@@ -553,12 +553,30 @@ Class *class_add(const char *name, WndProc proc, bool wide, int builtin) {
 	classes = c;
 	return c;
 }
+// BUREAU_DATA, sinon « polices » a cote du programme (archive), ../share/passerelle (installe), sinon BeretOS.
+const char *dossier_polices(void) {
+	static char d[1100];
+	const char *e = getenv("BUREAU_DATA");
+	if (e) return e;
+	if (*d) return d;
+	char x[1024];
+	ssize_t n = readlink("/proc/self/exe", x, sizeof x - 1);
+	static const char *const ou[] = {"polices", "../share/passerelle"};
+	x[n > 0 ? n : 0] = 0;
+	char *b = strrchr(x, '/');
+	if (b) *b = 0;
+	for (int i = 0; b && i < 2; i++) {
+		snprintf(d, sizeof d, "%s/%s/ui.ttf", x, ou[i]);
+		if (!access(d, R_OK)) { d[strlen(d) - 7] = 0; return d; }
+	}
+	return strcpy(d, "/usr/share/beretos");
+}
 void gui_fonts(void) {
 	static bool done;
 	if (done) return;
 	done = true;
-	const char *dir = getenv("BUREAU_DATA");
-	if (!gfx_init(dir ? dir : "/usr/share/beretos")) fprintf(stderr, "passerelle : polices du bureau introuvables.\n");
+	const char *dir = dossier_polices();
+	if (!gfx_init(dir)) fprintf(stderr, "passerelle : polices du bureau introuvables.\n");
 }
 static void start_gui(void) {
 	static bool done;

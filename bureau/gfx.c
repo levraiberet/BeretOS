@@ -71,7 +71,7 @@ bool gfx_init(const char *dir) {
 	static const char *const files[F_COUNT] = {"ui.ttf", "ui-bold.ttf", "mono.ttf", "fluent.ttf"};
 	if (FT_Init_FreeType(&lib)) return false;
 	for (int i = 0; i < F_COUNT; i++) {
-		char p[256];
+		char p[1200];
 		snprintf(p, sizeof p, "%s/%s", dir, files[i]);
 		if (FT_New_Face(lib, p, 0, &face[i])) { fprintf(stderr, "police illisible : %s\n", p); return false; }
 	}

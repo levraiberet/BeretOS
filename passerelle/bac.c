@@ -40,7 +40,9 @@ static bool denied(const char *p) {
 static bool wide(const char *p) {
 	static const char *const d[] = {"/", "/data", "/data/perso", "/root", "/home", "/mnt", "/tmp", "/run", "/var", "/var/lib", "/var/tmp", "/data/tmp", "/dev/shm"};
 	for (size_t i = 0; i < sizeof d / sizeof *d; i++) if (!strcmp(p, d[i])) return true;
-	return false;
+	char h[4096];
+	const char *e = getenv("HOME");
+	return e && realpath(e, h) && !strcmp(p, h); // dossier personnel d'un utilisateur ordinaire
 }
 static bool single_uid(void) { // espace utilisateur d'essai : un seul identifiant disponible
 	FILE *f = fopen("/proc/self/uid_map", "r");
@@ -62,6 +64,12 @@ static int isolate(const char *exe, int argc, char **argv, const char *racine) {
 	if (s && s != dir) *s = 0;
 	KEEP(wide(dir) ? exe : dir, true); // le dossier du programme (ses DLL), sauf s'il est trop large
 	KEEP(c_root, false);
+	ssize_t nx = readlink("/proc/self/exe", real, sizeof real - 1); // la passerelle elle-meme : version 32 bits, HTTPS, polices
+	real[nx > 0 ? nx : 0] = 0;
+	if ((s = strrchr(real, '/')) && s != real) {
+		*s = 0;
+		for (size_t h = 0; h < PRIVATE; h++) if (under(real, hide[h]) && !denied(real)) { if (!wide(real)) KEEP(real, true); break; }
+	}
 	KEEP("/data/Téléchargements", false);
 	// Le moteur .NET, en lecture seule : celui qu'on lance, ou un programme .NET lance par ce programme Windows.
 	KEEP(racine ? racine : dn_racine(), true);
@@ -217,9 +225,28 @@ static int seul(void) {
 	}
 	return 0;
 }
+// Lance par un utilisateur ordinaire (autres Linux) : un espace de noms a lui, ou il a le droit de cacher des dossiers.
+// Aucun droit de plus sur le systeme : root y designe toujours cet utilisateur.
+static bool espace_utilisateur(void) {
+	char l[2][64];
+	snprintf(l[0], 64, "0 %u 1", (unsigned)geteuid());
+	snprintf(l[1], 64, "0 %u 1", (unsigned)getegid());
+	if (unshare(CLONE_NEWUSER)) return false;
+	static const char *const f[] = {"/proc/self/setgroups", "/proc/self/uid_map", "/proc/self/gid_map"};
+	for (int i = 0; i < 3; i++) {
+		const char *v = i ? l[i - 1] : "deny";
+		int fd = open(f[i], O_WRONLY | O_CLOEXEC);
+		bool ok = fd >= 0 && write(fd, v, strlen(v)) == (ssize_t)strlen(v);
+		if (fd >= 0) close(fd);
+		if (!ok) { perror("passerelle : espace de noms utilisateur"); _exit(126); } // a moitie fait : plus aucun droit, on ne continue pas
+	}
+	return true;
+}
 int bac_enferme(bool child, const char *exe, int argc, char **argv, const char *racine) {
 	// Un processus fils (CreateProcess) est deja enferme ; --enfant ne permet jamais de rester root.
 	if (child && (geteuid() || single_uid())) return 0;
+	if (geteuid() && !(prctl(PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) == 1) && !espace_utilisateur()) // deja enferme par le bureau : rien a ajouter
+		fprintf(stderr, "passerelle : ce système refuse les espaces de noms utilisateur ; le programme verra tous vos fichiers\n");
 	if (!geteuid()) {
 		bool test = single_uid();
 		if (!test && !access("/data", F_OK) && !mkdir("/data/Téléchargements", 0755) && chown("/data/Téléchargements", UID, UID)) {}
@@ -240,6 +267,12 @@ int bac_enferme(bool child, const char *exe, int argc, char **argv, const char *
 			prctl(PR_SET_DUMPABLE, 1); // sinon /proc/self (utilise pour relancer un fils) reste reserve a root
 			prctl(PR_SET_PDEATHSIG, SIGKILL);
 		}
+	}
+	if (!geteuid()) { // espace d'un seul utilisateur : les droits qui ont servi a monter les dossiers sont rendus
+		struct { uint32_t version; int pid; } h = {0x20080522, 0};
+		struct { uint32_t effectif, permis, herite; } z[2] = {0};
+		for (int k = 0; k < 64; k++) prctl(PR_CAPBSET_DROP, k, 0, 0, 0);
+		if (syscall(SYS_capset, &h, z)) return -1;
 	}
 	if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) return -1;
 	seccomp();

@@ -8,7 +8,7 @@ A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory,
 
 ## What is different
 
-**Windows programs run as ordinary processes.** The kernel recognises `.exe` files, so `./tool.exe` works from a shell, a script or `find -exec`. There is no Wine, no emulator, no background server and no Microsoft file: the program's machine code runs directly on the CPU, and the Windows functions it calls are implemented in C on top of Linux system calls (`passerelle/`, about 60,000 lines). Each program is confined by namespaces and seccomp, and never runs as root.
+**Windows programs run as ordinary processes.** The kernel recognises `.exe` files, so `./tool.exe` works from a shell, a script or `find -exec`. There is no Wine, no emulator, no background server and no Microsoft file: the program's machine code runs directly on the CPU, and the Windows functions it calls are implemented in C on top of Linux system calls (`passerelle/`, about 60,000 lines). It is also available [on its own, for any Linux distribution](https://github.com/levraiberet/passerelle). Each program is confined by namespaces and seccomp, and never runs as root.
 
 **Containers without a daemon or systemd.** `gardien`, a 26 KB program that sleeps when idle, replaces both: it opens the Docker API on demand, runs health checks, restarts containers after a reboot, and keeps Podman's database in RAM with an atomic copy on disk.
 
