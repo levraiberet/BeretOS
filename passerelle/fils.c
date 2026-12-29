@@ -173,7 +173,9 @@ W(BOOL, InitOnceExecuteOnce, _Atomic uintptr_t *o, BOOL (WINAPI *fn)(void *, voi
 W(void, InitOnceInitialize, uintptr_t *o) { *o = 0; }
 
 // --- objets d'attente --------------------------------------------------------------------
-// Un seul compteur : tout changement d'etat le fait avancer et reveille ceux qui attendent. Des qu'un objet nomme
+// Evenements, mutex et semaphores du programme : comme dans le noyau de Windows, un signal est donne directement au fil qui
+// attend depuis le plus longtemps, et lui seul se reveille (voir signaler). Le reste passe par un compteur general :
+// un seul compteur : tout changement d'etat le fait avancer et reveille ceux qui attendent. Des qu'un objet nomme
 // existe, le compteur est dans une page partagee entre les programmes du meme bac a sable (/dev/shm y est prive).
 static pthread_mutex_t wl = PTHREAD_MUTEX_INITIALIZER;
 static _Atomic uint32_t seq_local, nwait;
@@ -258,6 +260,96 @@ static bool ready(Obj *o, uint32_t me, bool take, bool *left) {
 	default: return true;
 	}
 }
+// Un fil en attente d'objets propres au programme. mot : 0 il dort, 1 il doit revoir ses objets, 2 l'objet « donne » est a lui.
+typedef struct Attente { struct Attente *suiv; Obj **o; DWORD n; uint32_t tid; bool all; _Atomic uint32_t mot; DWORD donne; } Attente;
+static Attente *file; // du plus ancien au plus recent ; protegee par wl
+static _Atomic uint32_t nfile;
+static void inscrire(Attente *a) { Attente **p = &file; while (*p) p = &(*p)->suiv; a->suiv = NULL; *p = a; }
+static void retirer(Attente *a) { Attente **p = &file; while (*p && *p != a) p = &(*p)->suiv; if (*p) { *p = a->suiv; atomic_fetch_sub(&nfile, 1); } }
+typedef struct { int n; _Atomic uint32_t *mot[32]; } Reveils; // faits une fois le verrou rendu, sinon le fil reveille bute dessus
+static void lever(Reveils *r) { while (r->n) futex(r->mot[--r->n], FUTEX_WAKE, 1, NULL); }
+static void reveiller(Reveils *r, Attente *a, uint32_t mot) { // apres l'ecriture, a peut deja ne plus exister : seule son adresse sert
+	if (r->n == 32) lever(r);
+	r->mot[r->n++] = &a->mot;
+	atomic_store(&a->mot, mot);
+}
+static void distribuer(Obj *o, Reveils *r) { // wl tenu
+	for (Attente *a = file, *suiv; a; a = suiv) {
+		suiv = a->suiv;
+		DWORD i = 0;
+		while (i < a->n && a->o[i] != o) i++;
+		if (i == a->n) continue;
+		if (a->all) { reveiller(r, a, 1); continue; }
+		if (o->type == H_MUTEX) { // rendu sans etre donne : son proprietaire peut le reprendre aussitot sans changer de fil
+			reveiller(r, a, 1);
+			if (a->n == 1) return;
+			continue;
+		}
+		if (!ready(o, a->tid, true, NULL)) return;
+		retirer(a);
+		a->donne = i;
+		reveiller(r, a, 2);
+	}
+}
+static void signaler(Obj *o) { // l'etat de o vient de changer
+	if (o->st != &o->local) { wake_all(); return; }
+	if (nfile) {
+		Reveils r;
+		r.n = 0;
+		pthread_mutex_lock(&wl);
+		distribuer(o, &r);
+		pthread_mutex_unlock(&wl);
+		lever(&r);
+	}
+	atomic_fetch_add(seqp, 1);
+	if (nwait) wake_all();
+}
+static bool essayer(Obj **o, DWORD n, bool all, uint32_t me, DWORD *res) { // wl tenu
+	bool left = false;
+	DWORD i = 0;
+	if (all) {
+		while (i < n && o[i] && ready(o[i], me, false, NULL)) i++;
+		if (i < n) return false;
+		for (i = 0; i < n; i++) ready(o[i], me, true, &left);
+		*res = left ? 0x80 : 0;
+		return true;
+	}
+	while (i < n && !(o[i] && ready(o[i], me, true, &left))) i++;
+	*res = left ? 0x80 + i : i;
+	return i < n;
+}
+static DWORD attendre_ici(Obj **o, DWORD n, bool all, DWORD ms) {
+	Attente a = {.o = o, .n = n, .all = all, .tid = teb()->tid};
+	DWORD res = 0x102;
+	bool mutex = false;
+	for (DWORD i = 0; i < n; i++) mutex |= o[i] && o[i]->type == H_MUTEX;
+	pthread_mutex_lock(&wl);
+	bool ok = essayer(o, n, all, a.tid, &res);
+	if (!ok && ms) { // inscrit d'abord, puis second regard : un signal parti entre-temps n'est pas perdu
+		atomic_fetch_add(&nfile, 1);
+		inscrire(&a);
+		if ((ok = essayer(o, n, all, a.tid, &res))) retirer(&a);
+	}
+	pthread_mutex_unlock(&wl);
+	if (ok || !ms) return ok ? res : 0x102;
+	uint64_t until = deadline(ms);
+	for (;;) {
+		uint64_t stop = until, now = mono();
+		if (mutex && (!stop || now + 100000000 < stop)) stop = now + 100000000; // un proprietaire disparu ne previent pas
+		struct timespec ts, *tp = NULL;
+		if (stop) { uint64_t d = stop > now ? stop - now : 0; ts.tv_sec = d / 1000000000; ts.tv_nsec = d % 1000000000; tp = &ts; }
+		if (!a.mot) futex(&a.mot, FUTEX_WAIT, 0, tp);
+		if (a.mot == 2) return a.donne;
+		pthread_mutex_lock(&wl);
+		if (a.mot == 2) { pthread_mutex_unlock(&wl); return a.donne; }
+		a.mot = 0;
+		ok = essayer(o, n, all, a.tid, &res);
+		bool fini = ok || (until && mono() >= until);
+		if (fini) retirer(&a);
+		pthread_mutex_unlock(&wl);
+		if (fini) return ok ? res : 0x102;
+	}
+}
 static DWORD wait_many(DWORD n, const HANDLE *h, bool all, DWORD ms) {
 	Obj *o[64];
 	if (!n || n > 64) { SETERR(87); return ~0u; }
@@ -265,19 +357,19 @@ static DWORD wait_many(DWORD n, const HANDLE *h, bool all, DWORD ms) {
 		if (h[i] == (HANDLE)-1 || h[i] == (HANDLE)-2) { if (!ms) return 0x102; o[i] = NULL; continue; }
 		if (!(o[i] = obj_get(h[i], 0))) return ~0u;
 	}
+	DWORD prives = 0;
+	while (prives < n && (!o[prives] || (o[prives]->st == &o[prives]->local && (o[prives]->type == H_EVENT || o[prives]->type == H_SEM || o[prives]->type == H_MUTEX)))) prives++;
+	if (prives == n) return attendre_ici(o, n, all, ms);
 	uint64_t until = deadline(ms);
 	uint32_t me = teb()->tid;
 	for (;;) {
 		_Atomic uint32_t *sp = seqp;
 		uint32_t s = *sp;
-		bool left = false;
+		DWORD res;
 		pthread_mutex_lock(&wl);
-		if (all) {
-			DWORD i = 0;
-			while (i < n && o[i] && ready(o[i], me, false, NULL)) i++;
-			if (i == n) { for (i = 0; i < n; i++) ready(o[i], me, true, &left); pthread_mutex_unlock(&wl); return left ? 0x80 : 0; }
-		} else for (DWORD i = 0; i < n; i++) if (o[i] && ready(o[i], me, true, &left)) { pthread_mutex_unlock(&wl); return left ? 0x80 + i : i; }
+		bool ok = essayer(o, n, all, me, &res);
 		pthread_mutex_unlock(&wl);
+		if (ok) return res;
 		uint64_t stop = until;
 		for (DWORD i = 0; i < n; i++) if (o[i]) { // ce qui ne reveille pas tout seul : on revient voir
 			uint64_t t = o[i]->type == H_PROCESS ? (watch_process(o[i]) ? 0 : mono() + 20000000) : o[i]->type == H_TIMER && o[i]->due ? o[i]->due : o[i]->type == H_MUTEX ? mono() + 100000000 : 0;
@@ -395,11 +487,24 @@ W(HANDLE, CreateEventA, void *sa, BOOL manual, BOOL init, const char *name) { (v
 W(HANDLE, CreateEventW, void *sa, BOOL manual, BOOL init, const wchar16 *name) { (void)sa; char *n = u8dup(name); HANDLE h = mk_event(n, manual, init); free(n); return h; }
 W(HANDLE, CreateEventExW, void *sa, const wchar16 *name, DWORD f, DWORD a) { (void)a; return w_CreateEventW(sa, f & 1, f & 2, name); }
 W(HANDLE, CreateEventExA, void *sa, const char *name, DWORD f, DWORD a) { (void)a; return w_CreateEventA(sa, f & 1, f & 2, name); }
-void event_set(HANDLE h, int v) { Obj *o = obj_get(h, H_EVENT); if (o) { o->st->count = v; if (v) wake_all(); } }
+void event_set(HANDLE h, int v) { Obj *o = obj_get(h, H_EVENT); if (o) { o->st->count = v; if (v) signaler(o); } }
 static BOOL ev_set(HANDLE h, int v) { if (!obj_get(h, H_EVENT)) return 0; event_set(h, v); return 1; }
 W(BOOL, SetEvent, HANDLE h) { return ev_set(h, 1); }
 W(BOOL, ResetEvent, HANDLE h) { return ev_set(h, 0); }
-W(BOOL, PulseEvent, HANDLE h) { if (!ev_set(h, 1)) return 0; sched_yield(); return ev_set(h, 0); }
+W(BOOL, PulseEvent, HANDLE h) { // ceux qui attendent passent, l'evenement reste baisse
+	Obj *o = obj_get(h, H_EVENT);
+	if (!o) return 0;
+	if (o->st != &o->local || nwait) { event_set(h, 1); sched_yield(); return ev_set(h, 0); }
+	Reveils r;
+	r.n = 0;
+	pthread_mutex_lock(&wl);
+	o->st->count = 1;
+	distribuer(o, &r);
+	o->st->count = 0;
+	pthread_mutex_unlock(&wl);
+	lever(&r);
+	return 1;
+}
 static HANDLE mk_mutex(const char *name, BOOL own) {
 	bool ex;
 	uint32_t me = teb()->tid;
@@ -412,7 +517,7 @@ W(HANDLE, CreateMutexExA, void *sa, const char *name, DWORD f, DWORD a) { (void)
 static bool release_mutex(Obj *o) {
 	State *s = o->st;
 	if (s->owner != (uint32_t)teb()->tid) { SETERR(288); return false; }
-	if (!--s->recur) { s->owner = 0; wake_all(); }
+	if (!--s->recur) { s->owner = 0; signaler(o); }
 	return true;
 }
 W(BOOL, ReleaseMutex, HANDLE h) { Obj *o = obj_get(h, H_MUTEX); return o && release_mutex(o); }
@@ -431,7 +536,7 @@ static bool release_sem(Obj *o, int n, int32_t *prev) {
 	do if (n <= 0 || c > s->max - n) { SETERR(298); return false; }
 	while (!atomic_compare_exchange_weak(&s->count, &c, c + n));
 	if (prev) *prev = c;
-	wake_all();
+	signaler(o);
 	return true;
 }
 W(BOOL, ReleaseSemaphore, HANDLE h, int n, int32_t *prev) { Obj *o = obj_get(h, H_SEM); return o && release_sem(o, n, prev); }

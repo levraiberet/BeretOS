@@ -1,4 +1,4 @@
-"""Machine virtuelle QEMU jetable (q35, e1000e, iTCO, disques AHCI comme sur le NUC)."""
+"""Machine virtuelle QEMU jetable (q35, e1000e, iTCO, disques AHCI comme sur le mini PC)."""
 import os
 import shutil
 import socket
@@ -16,7 +16,7 @@ def free_port():
         return s.getsockname()[1]
 
 
-# (réseau, adresse du PC serveur, adresse donnée au NUC). « apipa » = mode sans administrateur.
+# (réseau, adresse du PC serveur, adresse donnée au mini PC). « apipa » = mode sans administrateur.
 NETS = {
     "apipa": ("169.254.0.0/16", "169.254.59.240", "169.254.77.2", "169.254.59.3"),
     "lan": ("10.77.0.0/24", "10.77.0.1", "10.77.0.2", "10.77.0.3"),
@@ -58,7 +58,7 @@ class VM:
         if self.rtc:
             cmd += ["-rtc", f"base={self.rtc}"]
         if self.kernel and os.path.exists(OVMF_CODE):
-            # UEFI comme le NUC ; SeaBIOS + q35 de QEMU 6.2 reste bloqué après un redémarrage.
+            # UEFI comme le mini PC ; SeaBIOS + q35 de QEMU 6.2 reste bloqué après un redémarrage.
             nvram = self.work / "nvram.fd"
             if not nvram.exists():
                 shutil.copy(OVMF_VARS, nvram)

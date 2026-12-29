@@ -34,6 +34,8 @@ if mount_label BERETOS_DATA /data; then
 	# Dossier personnel garde d'un demarrage a l'autre.
 	mkdir -p /data/perso && chmod 700 /data/perso && mount --bind /data/perso /root
 	echo disque > /run/beretos/storage
+	# Base de Podman en memoire : un lancement coute 70 ms au lieu de 225. beretos-options base disque pour s'en passer.
+	[ "$(option base memoire)" = disque ] || gardien restaurer 2>/var/log/gardien.log || log "base de Podman gardee sur le disque"
 else
 	size=$(cmdline_opt containers_size)
 	mount -t tmpfs -o "size=${size:-50%},mode=0755,nodev" containers /var/lib/containers
@@ -46,4 +48,5 @@ for m in /data /mnt/bulk; do
 	mountpoint -q $m && supervise "fstrim-${m##*/}" sh -c "sleep 300; while :; do fstrim -v $m; sleep 86400; done"
 done
 mount -o rshared none /var/lib/containers
+mkdir -p /run/podman && ln -sf podman/podman.sock /run/docker.sock # l'API Docker, ouverte par gardien
 touch /run/beretos/storage.ready

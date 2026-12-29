@@ -1,0 +1,65 @@
+#!/bin/sh
+# beretos-options : tous les reglages du systeme. Gardes dans /data/beretos/options ; beretos.<nom>=<valeur> sur la ligne du
+# noyau l'emporte. Une option coupee ne laisse ni programme en marche, ni module charge.
+. /usr/lib/beretos/common.sh
+F=${BERETOS_OPTIONS:-/data/beretos/options}
+liste() { # nom|valeurs|defaut|effet
+	cat <<'L'
+bureau|oui non|oui|bureau graphique ; sans lui, tout se fait par SSH
+son|oui non|oui|pilotes et sortie audio
+precharge|oui non|oui|Firefox garde pret en memoire (repris des qu'un programme en a besoin)
+exe|oui non|oui|programmes Windows lances directement par le noyau
+api|oui non|oui|API Docker sur /run/docker.sock, demarree a la premiere demande
+sante|oui non|oui|verifications de sante des conteneurs (healthcheck)
+base|memoire disque|memoire|base de Podman : memoire = lancements plus rapides, copie sur le disque en 1 a 3 s
+ia|oui lecture non|oui|acces d'une IA par beretos-mcp : complet, lecture seule, aucun
+gov|powersave performance|powersave|processeur : economie et silence, ou frequence maximale
+veille|non MINUTES|non|mise en veille apres ce temps sans activite (bureau coupe, aucun conteneur)
+L
+}
+ligne() { liste | grep "^$1|"; }
+champ() { echo "$1" | cut -d'|' -f"$2"; }
+valeur() {
+	case $1 in
+	bureau) [ -e /data/beretos/affichage-coupe ] && echo non || option bureau oui ;;
+	veille) cat /data/beretos/veille 2>/dev/null || echo non ;;
+	*) option "$1" "$(champ "$(ligne "$1")" 3)" ;;
+	esac
+}
+valide() { # nom valeur
+	l=$(ligne "$1"); [ -n "$l" ] || { echo "Option inconnue : $1 (beretos-options pour la liste)" >&2; return 1; }
+	[ "$1" != veille ] || case $2 in *[!0-9]* | '' | 0) ;; *) return 0 ;; esac
+	for v in $(champ "$l" 2); do [ "$v" != "$2" ] || [ "$2" = MINUTES ] || return 0; done
+	echo "$1 : valeurs possibles : $(champ "$l" 2)" >&2; return 1
+}
+ecrire() {
+	mkdir -p "${F%/*}"
+	{ grep -v "^$1=" "$F" 2>/dev/null; echo "$1=$2"; } > "$F.neuf" && mv "$F.neuf" "$F"
+}
+appliquer() { # tout de suite quand c'est possible, sinon le dit
+	case $1 in
+	bureau) if [ "$2" = non ]; then beretos-affichage off; else beretos-affichage on; fi > /dev/null ;;
+	veille) if [ "$2" = non ]; then beretos-veille non; else beretos-veille auto "$2"; fi > /dev/null ;;
+	exe) /usr/lib/beretos/exe.sh "$2" ;;
+	gov) for g in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do [ ! -w "$g" ] || echo "$2" > "$g"; done ;;
+	api | sante) p=$(pgrep -f '^gardien garde') && kill $p; : ;; # relance aussitot avec les nouveaux reglages
+	ia) ;;
+	*) echo "$1 : au prochain demarrage" ;;
+	esac
+}
+regler() { valide "$1" "$2" || return 1; [ "$(valeur "$1")" != "$2" ] || return 0; ecrire "$1" "$2"; appliquer "$1" "$2"; }
+case ${1:-} in
+'') liste | while IFS='|' read -r n v d e; do a=$(valeur "$n"); printf '%-10s %-11s %-22s %s\n' "$n" "$a" "[$(echo "$v" | tr ' ' '|')]" "$e"; done ;;
+profil)
+	case ${2:-} in
+	minimal) r="bureau=non son=non precharge=non exe=non api=non sante=non ia=non base=memoire gov=powersave" ;;
+	serveur) r="bureau=non son=non precharge=non exe=non api=oui sante=oui ia=oui base=memoire gov=powersave" ;;
+	ia) r="bureau=non son=non precharge=non exe=non api=oui sante=oui ia=oui base=memoire gov=performance" ;;
+	bureau) r="bureau=oui son=oui precharge=oui exe=oui api=oui sante=oui ia=oui base=memoire gov=powersave" ;;
+	*) echo "usage : beretos-options profil minimal|serveur|ia|bureau" >&2; exit 2 ;;
+	esac
+	for x in $r; do regler "${x%%=*}" "${x#*=}" || exit 1; done
+	echo "Profil $2 applique." ;;
+-h | --help) echo "usage : beretos-options [<nom> [<valeur>] | profil minimal|serveur|ia|bureau]" ;;
+*) if [ $# -eq 1 ]; then [ -n "$(ligne "$1")" ] || { echo "Option inconnue : $1" >&2; exit 1; }; valeur "$1"; else regler "$1" "$2"; fi ;;
+esac

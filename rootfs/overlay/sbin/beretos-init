@@ -43,11 +43,11 @@ for c in $(cat /sys/fs/cgroup/cgroup.controllers); do
 done
 
 supervise syslogd syslogd -n -O /var/log/messages -s 1024 -b 1
-# Turbo coupe : ce NUC se fige des 3,6 GHz sur certains calculs a quatre fils (stress-ng dither), sous Ubuntu aussi ;
+# Turbo coupe : ce mini PC se fige des 3,6 GHz sur certains calculs a quatre fils (stress-ng dither), sous Ubuntu aussi ;
 # stable a 3,5 GHz. beretos.turbo=oui sur la ligne du noyau pour le remettre.
-[ "$(cmdline_opt turbo)" = oui ] || echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null
+! carte_fragile || [ "$(cmdline_opt turbo)" = oui ] || echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null
 [ -e /sys/devices/system/cpu/intel_pstate/max_perf_pct ] && supervise thermal /usr/lib/beretos/thermal.sh
-[ -c /dev/tty1 ] && supervise bureau /usr/lib/beretos/bureau.sh
+[ -c /dev/tty1 ] && [ "$(cmdline_opt bureau)" != non ] && supervise bureau /usr/lib/beretos/bureau.sh
 
 # Tout le reste en parallele.
 /usr/lib/beretos/tune.sh &
@@ -64,18 +64,21 @@ supervise acpid acpid -f
   grep -q nameserver /etc/resolv.conf && peers="$peers -p pool.ntp.org"
   supervise ntpd ntpd -n $peers
   wait ) &
-# Conteneurs restart=always : apres l'heure (30 s au plus) et le stockage.
+# Conteneurs restart=always et unless-stopped : apres l'heure (30 s au plus) et le stockage.
 ( i=0
   while [ ! -e /run/beretos/clock ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
   wait_file /run/beretos/storage.ready
-  podman start --all --filter restart-policy=always >/var/log/restart.log 2>&1 ) &
+  gardien relancer >/var/log/restart.log 2>&1 ) &
+( wait_file /run/beretos/storage.ready; supervise gardien /usr/lib/beretos/gardien.sh; wait ) &
 /usr/lib/beretos/health.sh &
 
 shutdown_system() {
 	trap '' TERM INT USR1 USR2
 	log "arret ($1)"
+	timeout -s KILL 5 gardien noter # avant podman stop, qui les marque tous comme arretes
 	touch /run/beretos/stopping
 	timeout -s KILL 40 podman stop --all -t 10 >/dev/null 2>&1
+	timeout -s KILL 10 gardien sauver
 	# Tuer tout sauf le watchdog : il reste arme si l'arret se bloque.
 	keep=" $(pidof watchdog) "
 	for sig in TERM KILL; do

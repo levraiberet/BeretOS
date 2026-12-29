@@ -1,5 +1,5 @@
 # Fragment BeretOS applique sur x86_64_defconfig (voir build.sh --regen).
-# Cible : NUC7i5BNH (Kaby Lake), conteneurs Podman, tout l'essentiel en dur.
+# Cible : PC x86-64, regle d'abord pour les mini PC (peu de memoire, peu de watts) ; conteneurs Podman, l'essentiel en dur.
 
 ## general
 CONFIG_LOCALVERSION="-beretos"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Répétition du mode « nuc » contre une VM jetable (jamais le vrai NUC) : python3 standin_nuc.py"""
+"""Répétition du mode « machine » contre une VM jetable (jamais le vrai mini PC) : python3 standin_machine.py"""
 import subprocess
 import sys
 
@@ -24,9 +24,9 @@ try:
     vm.start()
     g = Guest("127.0.0.1", vm.ssh_port, env.key)
     g.wait(600, vm.alive)
-    rc = subprocess.run([sys.executable, "-u", str(run.HERE / "run.py"), "--target", "nuc", "--host", "127.0.0.1",
+    rc = subprocess.run([sys.executable, "-u", str(run.HERE / "run.py"), "--target", "machine", "--host", "127.0.0.1",
                          "--port", str(vm.ssh_port), "--web-port", str(vm.web_port), "--key", str(env.key),
-                         "--timeout-factor", "2", "--out", "results/standin-nuc.json"]).returncode
+                         "--timeout-factor", "2", "--out", "results/standin-machine.json"]).returncode
 finally:
     pc.close()
     vm.stop()

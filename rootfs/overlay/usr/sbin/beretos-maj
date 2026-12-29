@@ -5,7 +5,7 @@
 #   beretos-maj valide               appele par health.sh : adopte l'image a l'essai si c'est elle qui tourne
 #   beretos-maj retour               echange avec la version precedente
 # L'essai passe par BootNext, que le BIOS efface aussitot : si la nouvelle version plante, le demarrage suivant
-# reprend l'ancienne, restee en place. L'entree 0BE0 est effacee apres usage et recreee a chaque fois : le BIOS du NUC
+# reprend l'ancienne, restee en place. L'entree 0BE0 est effacee apres usage et recreee a chaque fois : le BIOS du mini PC
 # ajoute de lui-meme toute entree a l'ordre de demarrage, la cache quand son fichier a disparu, puis l'ignore.
 . /usr/lib/beretos/common.sh
 g=8be4df61-93ca-11d2-aa0d-00e098032b8c

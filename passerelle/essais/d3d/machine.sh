@@ -1,6 +1,6 @@
 #!/bin/sh
-# Essai graphique a lancer SUR LE NUC (en root, bureau ouvert), apres construire.sh sur le PC et copie de essais/bin :
-#   sh nuc.sh [dossier des .exe] ; PASSERELLE=<chemin> pour une autre passerelle que celle du systeme.
+# Essai graphique a lancer SUR LE mini PC (en root, bureau ouvert), apres construire.sh sur le PC et copie de essais/bin :
+#   sh machine.sh [dossier des .exe] ; PASSERELLE=<chemin> pour une autre passerelle que celle du systeme.
 # Chaque programme dessine 600 images dans sa fenetre, au rythme de l'ecran puis sans l'attendre. Rien n'est installe.
 D=$(cd "${1:-$(dirname "$0")}" && pwd) P=${PASSERELLE:-passerelle} W=${ESSAI_DIR:-/data/Téléchargements/essai3d}
 mkdir -p "$W" && chmod 777 "$W" || exit 1

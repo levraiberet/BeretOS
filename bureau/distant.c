@@ -1,4 +1,4 @@
-// Ecran a distance : un client a la fois. Le NUC garde en memoire la copie exacte de ce que montre le PC et n'envoie que
+// Ecran a distance : un client a la fois. Le mini PC garde en memoire la copie exacte de ce que montre le PC et n'envoie que
 // la difference, par carres de 64 pixels : deplacement de lignes (defilement), couleurs exactes (textes, interface)
 // ou JPEG (photos, video), remplace par l'image exacte des que la zone ne bouge plus.
 // Chemin : ssh ouvre la session et transmet une cle neuve ; l'image passe ensuite par une connexion directe chiffree

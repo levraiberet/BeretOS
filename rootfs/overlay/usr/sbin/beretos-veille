@@ -1,6 +1,6 @@
 #!/bin/sh
-# beretos-veille maintenant [secondes] | auto <minutes> | non | etat : veille en memoire quand le NUC ne sert a rien.
-# Reveil : paquet magique par le cable (nuc.py), bouton, ou horloge si un nombre de secondes est donne.
+# beretos-veille maintenant [secondes] | auto <minutes> | non | etat : veille en memoire quand le mini PC ne sert a rien.
+# Reveil : paquet magique par le cable (machine.py), bouton, ou horloge si un nombre de secondes est donne.
 . /usr/lib/beretos/common.sh
 C=/data/beretos/veille A=/sys/class/rtc/rtc0/wakealarm
 occupe() { # vrai si quelqu'un ou quelque chose s'en sert
@@ -15,7 +15,7 @@ dormir() {
 	grep -qw mem /sys/power/state || { echo "Ce noyau ne sait pas dormir." >&2; return 1; }
 	echo enabled > /sys/class/net/eth0/device/power/wakeup || return 1 # sans reveil par le cable, on ne dort pas
 	echo 0 > $A; [ -z "${1:-}" ] || echo "+$1" > $A
-	sync; log "veille"
+	gardien sauver; sync; log "veille"
 	echo mem > /sys/power/state; r=$?
 	echo 0 > $A 2>/dev/null
 	log "reveil (code $r)"; return $r

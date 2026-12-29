@@ -44,9 +44,9 @@ $adapter = Get-NetAdapter -Name $InterfaceName -ErrorAction SilentlyContinue
 if (-not $adapter) { throw "Interface '$InterfaceName' introuvable." }
 if ($adapter.PhysicalMediaType -notmatch "802\.3") { $problems += "'$InterfaceName' n'est pas une carte Ethernet." }
 if (Get-NetRoute -InterfaceIndex $adapter.ifIndex -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue) {
-    $problems += "'$InterfaceName' porte une route par defaut : ce n'est pas le cable direct vers le NUC."
+    $problems += "'$InterfaceName' porte une route par defaut : ce n'est pas le cable direct vers le mini PC."
 }
-if ($adapter.Status -ne "Up") { Write-Warning "'$InterfaceName' sans lien : brancher le cable et alimenter le NUC." }
+if ($adapter.Status -ne "Up") { Write-Warning "'$InterfaceName' sans lien : brancher le cable et alimenter le mini PC." }
 
 foreach ($a in Get-NetIPAddress -AddressFamily IPv4) {
     if ($a.InterfaceIndex -ne $adapter.ifIndex -and (Test-PrefixOverlap "$($a.IPAddress)/$($a.PrefixLength)" $Subnet) -and $a.PrefixLength -ge 8) {
@@ -84,7 +84,7 @@ if (Get-Command docker -ErrorAction SilentlyContinue) {
             $subnets = docker network inspect -f '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' $ids 2>$null
             foreach ($s in $subnets) {
                 if ($s -match "^\d+\.\d+\.\d+\.\d+/\d+$" -and (Test-PrefixOverlap $s $Subnet)) {
-                    Write-Warning "Un reseau Docker ($s) recouvre $Subnet : ses conteneurs ne joindront pas le NUC."
+                    Write-Warning "Un reseau Docker ($s) recouvre $Subnet : ses conteneurs ne joindront pas le mini PC."
                 }
             }
         }
@@ -144,4 +144,4 @@ try {
     throw
 }
 Write-Host "Termine. Serveur d'amorcage : python deploy\pxe_server.py"
-Write-Host "Si le NUC n'a pas Internet : undo-windows.ps1 puis relancer avec -EnableForwarding."
+Write-Host "Si le mini PC n'a pas Internet : undo-windows.ps1 puis relancer avec -EnableForwarding."

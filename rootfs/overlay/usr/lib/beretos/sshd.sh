@@ -10,5 +10,14 @@ if ! ssh-keygen -y -f "$key" >/dev/null 2>&1; then
 	ssh-keygen -q -t ed25519 -N '' -f "$key"
 	sync
 fi
+# Cles publiques posees par l'utilisateur sur la cle USB ou la partition d'amorcage (fichier authorized_keys).
+if [ ! -s /etc/ssh/authorized_keys ] && [ ! -s /data/beretos/authorized_keys ]; then
+	for p in $(blkid | awk -F: '/LABEL="BERETOS_(EFI|USB)"/ {print $1}'); do
+		mkdir -p /run/beretos/usb && mount -t vfat -o ro "$p" /run/beretos/usb 2>/dev/null || continue
+		grep '^ssh-' /run/beretos/usb/authorized_keys > /run/beretos/authorized_keys 2>/dev/null
+		umount /run/beretos/usb
+		[ ! -s /run/beretos/authorized_keys ] || break
+	done
+fi
 mkdir -p /var/empty
 supervise sshd /usr/sbin/sshd -D -e -h "$key"

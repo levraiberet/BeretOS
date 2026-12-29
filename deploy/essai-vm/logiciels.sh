@@ -3,7 +3,7 @@ v() { echo "--- $*"; }
 until [ -e /run/beretos/storage.ready ]; do sleep 1; done
 mkdir -p /tmp/essai/sortie /data/z; cd /data/z
 v atelier; atelier true; echo "code $?"; mount | grep -E "squashfs|overlay on /atelier"
-printf '#include <stdio.h>\nint main(void){puts("bonjour du NUC");}\n' > a.c
+printf '#include <stdio.h>\nint main(void){puts("bonjour du mini PC");}\n' > a.c
 v gcc; atelier sh -c 'gcc -Wall a.c -o a && ./a; pwd; id -u; cat /etc/resolv.conf | wc -l'
 v outils; atelier sh -c 'for c in "vim --version" "emacs --version" "git --version" "python3 --version" "gdb --version" "node --version" "clang --version" "cmake --version" "valgrind --version" "ocaml -version" "javac -version"; do $c 2>&1 | head -1; done'
 v podman depuis les logiciels; atelier podman --version; atelier docker info --format '{{.Store.GraphRoot}}'

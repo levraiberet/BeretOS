@@ -308,7 +308,7 @@ void pages_draw(Page *p, int pg) {
 		r = rect(p->x, p->y, p->wd, 64);
 		fill_round(rect(r.x, r.y + 4, 92, 56), 6, C_ALL, T.pick);
 		icon(I_SYSTEM, r.x + 46, r.y + 32, 32, T.text);
-		text(rect(r.x + 108, r.y + 10, r.w / 2 - 80, 22), LEFT, F_BOLD, 16, T.text, "BeretOS sur ce NUC");
+		text(rect(r.x + 108, r.y + 10, r.w / 2 - 80, 22), LEFT, F_BOLD, 16, T.text, "BeretOS sur ce PC");
 		text(rect(r.x + 108, r.y + 34, r.w / 2 - 80, 20), LEFT, F_REG, 13, T.dim, sys.version);
 		if (p->wd > 520) {
 			Rect m = rect(r.x + r.w - 260, r.y + 6, 260, 52);

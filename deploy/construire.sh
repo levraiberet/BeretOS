@@ -1,12 +1,30 @@
 #!/bin/bash
-# construire.sh <version> : a lancer sur vela-build. Bureau, passerelle, racine puis image EFI dans out02/, a partir de src-0.2.tgz.
-set -e
-cd ~/beretos; rm -rf src02/bureau src02/rootfs src02/passerelle; tar xzf src-0.2.tgz -C src02 --no-same-permissions; rm -f out02/efi.log out02/bureau/*
-export OUT=$HOME/beretos/out02
-OUT=$OUT/bureau sh src02/bureau/build.sh > out02/bureau.log 2>&1 || { tail -20 out02/bureau.log; exit 1; }
-# PASSERELLE=<binaire> : reprendre une version deja validee au lieu de compiler les sources du moment.
-if [ -n "${PASSERELLE:-}" ]; then cp "$PASSERELLE" out02/bureau/passerelle; cp "${PASSERELLE}32" out02/bureau/passerelle32; cp "${PASSERELLE}-tls" out02/bureau/passerelle-tls; [ ! -f "${PASSERELLE}-gl" ] || cp "${PASSERELLE}-gl" out02/bureau/passerelle-gl; : > out02/passerelle.log; else OUT=$OUT/bureau sh src02/passerelle/build.sh > out02/passerelle.log 2>&1 || { tail -20 out02/passerelle.log; exit 1; }; fi
-grep -hE 'warning|error' out02/bureau.log out02/passerelle.log || true
-VERSION=$1-$(date -u +%Y%m%d%H%M) sh src02/rootfs/build.sh > out02/rootfs.log 2>&1
-ROOTFS=$OUT/rootfs.cpio.zst EFI=$OUT/beretos.efi KERNEL_BUILD=$HOME/beretos/kernel/build.sh bash src02/deploy/make_efi.sh > out02/efi.log 2>&1
-tail -1 out02/efi.log
+# construire.sh <version> : tout construire, sans droits administrateur. Sortie : $OUT/beretos.efi, un seul fichier qui demarre.
+#   PROFIL=pc (defaut)  : tous les PC x86-64 depuis 2009 environ ; aucune cle SSH dans l'image
+#   PROFIL=mini         : noyau reduit et instructions de Skylake pour un mini PC Intel ; prend rootfs/authorized_keys
+#   PASSERELLE=<binaire>: reprendre une passerelle deja validee au lieu de la compiler
+#   KWORK=<dossier>     : sources et objets du noyau (4 Go), par exemple dans /dev/shm
+set -euo pipefail
+[ $# = 1 ] || { sed -n 2,6p "$0"; exit 2; }
+S=$(cd "$(dirname "$0")/.." && pwd) B=$HOME/beretos
+export PROFIL=${PROFIL:-pc} OUT=${OUT:-$HOME/beretos/out-${PROFIL:-pc}}
+KWORK=${KWORK:-$B/kernel}
+if [ "$PROFIL" = pc ]; then MARCH=${MARCH:-x86-64-v2}; else MARCH=${MARCH:-skylake}; fi
+export MARCH
+mkdir -p "$OUT"
+etape() { # etape nom commande... : journal a part, montre seulement en cas d'echec
+	local n=$1 t=$SECONDS; shift
+	"$@" > "$OUT/$n.log" 2>&1 || { echo "ECHEC : $n" >&2; tail -25 "$OUT/$n.log" >&2; return 1; }
+	echo "$n : $((SECONDS - t)) s"
+}
+[ -x "$B/rootfs/work/apk/sbin/apk.static" ] || etape outils sh "$S/rootfs/build.sh" --outils
+etape noyau env WORK="$KWORK" OUT="$OUT" INITRAMFS= CMDLINE= bash "$S/kernel/build.sh" & K=$!
+trap 'wait $K || true' EXIT # jamais un noyau a moitie construit derriere soi
+etape bureau env OUT="$OUT/bureau" sh "$S/bureau/build.sh"
+if [ -n "${PASSERELLE:-}" ]; then for v in '' 32 -tls -gl; do cp "$PASSERELLE$v" "$OUT/bureau/passerelle$v"; done
+else etape passerelle env OUT="$OUT/bureau" sh "$S/passerelle/build.sh"; fi
+etape conteneurs env OUT="$OUT/conteneurs" sh "$S/conteneurs/build.sh"
+wait $K; trap - EXIT
+etape racine env VERSION="$1-$(date -u +%Y%m%d%H%M)" sh "$S/rootfs/build.sh"
+etape image env WORK="$KWORK" ROOTFS="$OUT/rootfs.cpio.zst" EFI="$OUT/beretos.efi" KERNEL_BUILD="$S/kernel/build.sh" bash "$S/deploy/make_efi.sh"
+tail -1 "$OUT/image.log"

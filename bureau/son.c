@@ -17,7 +17,7 @@ enum { USB, JACK, SCREEN, KINDS, PC = KINDS };
 static const char *const names[] = {"USB", "Prise casque", "Écran", "Ce PC"};
 static struct { int card, dev; bool there, plugged; } out[KINDS];
 static int cur = -1, last = -2, last_card = -1, boucle = -1; // boucle : carte snd-aloop
-static bool remote, here; // un PC ecoute ; mais l'utilisateur a choisi le NUC
+static bool remote, here; // un PC ecoute ; mais l'utilisateur a choisi le mini PC
 int sound_volume = 50, sound_want = -1; // want : sortie locale choisie, -1 automatique
 bool sound_mute;
 

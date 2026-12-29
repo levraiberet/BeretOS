@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sur le NUC : fabrique /data/banc/u, un Ubuntu Server 26.04 complet
+# Sur le mini PC : fabrique /data/banc/u, un Ubuntu Server 26.04 complet
 set -e; cd /data/banc; podman rm -f banc 2>/dev/null || true
 podman run --name banc ubuntu:26.04 sh -ec '
 export DEBIAN_FRONTEND=noninteractive; sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/ubuntu.sources

@@ -1,0 +1,50 @@
+# BeretOS
+
+[English](README.md)
+
+Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini PC : peu de mémoire, peu de watts, peu de bruit. Un seul fichier de 70 Mo charge tout le système en mémoire, avec son propre bureau, un hôte de conteneurs compatible Docker et un lanceur de programmes Windows.
+
+> Projet personnel et expérimental. La version 0.9 démarre dans des machines virtuelles qui émulent des PC Intel et AMD ; sur du vrai matériel, seule la 0.8.6 a servi, sur un mini PC. Ne remplacez pas votre système de tous les jours.
+
+## Ce qui le distingue
+
+**Les programmes Windows sont des programmes comme les autres.** Le noyau reconnaît les `.exe` : `./outil.exe` marche depuis un terminal, un script ou `find -exec`. Ni Wine, ni émulateur, ni serveur en arrière-plan, ni fichier de Microsoft : le code du programme tourne directement sur le processeur, et les fonctions Windows qu'il appelle sont écrites en C au-dessus des appels Linux (`passerelle/`, environ 60 000 lignes). Chaque programme est enfermé par des espaces de noms et seccomp, et n'est jamais administrateur.
+
+**Des conteneurs sans démon ni systemd.** `gardien`, un programme de 26 Ko qui dort au repos, remplace les deux : il ouvre l'API Docker à la demande, lance les vérifications de santé, remet les conteneurs en marche après un redémarrage et garde la base de Podman en mémoire, avec une copie atomique sur le disque.
+
+**Pensé pour les agents IA.** `beretos-mcp` donne accès au système par le [Model Context Protocol](https://modelcontextprotocol.io) à travers SSH, sans port ouvert, en lecture seule si on le souhaite :
+
+```sh
+claude mcp add beretos -- ssh root@<adresse> beretos-mcp
+```
+
+`beretos-ia` héberge un modèle local derrière une API compatible OpenAI et rend sa mémoire quand il ne sert pas :
+
+```sh
+beretos-ia lancer Qwen/Qwen3-0.6B-GGUF:Q8_0
+```
+
+**Son propre bureau.** `bureau/` est un seul programme C : compositeur Wayland, barre des tâches, menu Démarrer, fichiers, paramètres, magasin et une quinzaine d'applications, dessinés sans carte graphique.
+
+**On ne paie que ce qu'on active.** `beretos-options` montre tous les réglages. Une option coupée ne laisse ni programme en marche, ni module chargé.
+
+```sh
+beretos-options                  # la liste
+beretos-options profil minimal   # ou serveur, ia, bureau
+beretos-options exe non          # un seul réglage
+```
+
+## Mesures, essai, matériel
+
+Les mesures, la construction, le démarrage sur clé USB, le matériel pris en charge et les limites sont dans le [README anglais](README.md). L'essentiel :
+
+```sh
+deploy/construire.sh 0.9.0                         # sans droits administrateur
+deploy/essai-pc.sh ~/beretos/out-pc/beretos.efi    # démarre l'image deux fois dans QEMU
+```
+
+L'écran branché sur la machine ouvre un terminal administrateur sans mot de passe : qui a accès à la machine a accès à tout.
+
+## Licence
+
+[GPL-3.0](LICENSE). Icônes en partie du thème Papirus (GPL-3.0) ; polices Selawik et Fluent sous leurs propres licences (`bureau/polices/`). Projet lié ni à Microsoft, ni à Intel.

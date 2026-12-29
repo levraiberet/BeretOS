@@ -103,7 +103,7 @@ def ports(c):
             extra.append(f"{proto}/{port}")
     c.check(not extra, f"ports inattendus : {extra} (ouverts : {seen})")
     c.check(any(s.startswith("tcp") and s.endswith("/22") for s in seen), f"SSH absent ? {seen}")
-    if c.env.target == "nuc":
+    if c.env.target == "machine":
         opened = []
         for p in (21, 23, 80, 111, 443, 445, 2375, 2376, 3389, 5000, 8080, 9090):
             with socket.socket() as s:
@@ -426,7 +426,7 @@ echo $n""")
 def qemu_disk(c):
     """Double garde : cible QEMU ET disque jetable reconnu à sa taille sur une machine QEMU."""
     if c.env.target != "qemu":
-        raise Skip("jamais sur le NUC")
+        raise Skip("jamais sur le mini PC")
     dev = c.ok("grep -q QEMU /sys/class/dmi/id/sys_vendor || exit 3\n"
                "for d in /sys/block/sd*; do [ $(cat $d/size) = 2527232 ] && echo /dev/${d##*/}; done; true")
     c.check(dev.startswith("/dev/sd") and "\n" not in dev, f"disque jetable introuvable : {dev!r}")

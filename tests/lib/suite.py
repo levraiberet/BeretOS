@@ -17,7 +17,7 @@ class Skip(Exception):
 OFFLINE = "ignoré (hors ligne)"
 
 
-def test(name, phase="parallel", timeout=60, images=("beretos", "alpine"), targets=("qemu", "nuc")):
+def test(name, phase="parallel", timeout=60, images=("beretos", "alpine"), targets=("qemu", "machine")):
     """phase : first (série, avant tout conteneur), parallel, last (série), destructive (série, QEMU)."""
     def deco(fn):
         TESTS.append(dict(name=name, phase=phase, timeout=timeout, images=images, targets=targets, fn=fn))

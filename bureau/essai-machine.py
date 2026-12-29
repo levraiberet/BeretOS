@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rejoue un scenario sur le bureau du NUC (lance par SSH) : essai-nuc.py scenario dossier
+"""Rejoue un scenario sur le bureau du mini PC (lance par SSH) : essai-machine.py scenario dossier
 Lignes : commandes du bureau (click, key, shot nom...), "wait s", "sh commande", "attend <texte>|<commande>"."""
 import os, re, socket, struct, subprocess, sys, time, zlib
 out = sys.argv[2]; os.makedirs(out, exist_ok=True)

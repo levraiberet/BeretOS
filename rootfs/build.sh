@@ -49,6 +49,8 @@ KEY=alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub
 openssl dgst -sha256 -verify "$W/mini/etc/apk/keys/$KEY" \
 	-signature "$W/apk/sbin/apk.static.SIGN.RSA.sha256.$KEY" "$W/apk/sbin/apk.static"
 
+[ "${1:-}" != --outils ] || exit 0 # les autres scripts ont besoin d'apk.static avant la premiere image
+
 # 2. Installation (apk verifie les signatures des index et des paquets)
 printf '%s\n' $MIRROR/main $MIRROR/community > "$W/repositories"
 apk() {
@@ -88,6 +90,8 @@ done
 )
 # Bureau (bureau/build.sh), avant l'elagage pour garder les bibliotheques qu'il utilise.
 install -D -m 755 "$OUT/bureau/beretos-bureau" "$R/usr/bin/beretos-bureau"
+install -m 755 "$OUT/conteneurs/gardien" "$R/usr/bin/gardien" # conteneurs/build.sh
+install -m 755 "$OUT/conteneurs/beretos-mcp" "$R/usr/bin/beretos-mcp" # ia/mcp.c
 install -m 755 "$OUT/bureau/passerelle" "$R/usr/bin/passerelle" # programmes Windows (passerelle/build.sh)
 install -m 755 "$OUT/bureau/passerelle32" "$R/usr/bin/passerelle32" # les memes en 32 bits, dont la plupart des installateurs
 [ ! -f "$OUT/bureau/passerelle-gl" ] || install -D -m 755 "$OUT/bureau/passerelle-gl" "$R/usr/lib/beretos/passerelle-gl" # variante 3D (Mesa des logiciels)
@@ -98,7 +102,10 @@ python3 -I "$HERE/prune_libs.py" "$R"
 
 # 5. Fichiers BeretOS
 cp -a "$HERE/overlay/." "$R/"
-chmod 755 "$R"/usr/lib/beretos/time.sh "$R/init" "$R/sbin/beretos-init" "$R"/usr/lib/beretos/*.sh "$R/usr/sbin/beretos-disk" "$R/usr/sbin/beretos-maj" "$R/usr/sbin/beretos-affichage" "$R/usr/sbin/beretos-veille" "$R/usr/sbin/wifi" "$R/usr/bin/atelier" \
+# Plages d'identifiants pour --userns=auto
+for f in subuid subgid; do echo containers:2147483647:2147483648 > "$R/etc/$f"; done
+mkdir -p "$R/etc/containers/containers.conf.d"
+chmod 755 "$R"/usr/lib/beretos/time.sh "$R/init" "$R/sbin/beretos-init" "$R"/usr/lib/beretos/*.sh "$R/usr/sbin/beretos-disk" "$R/usr/sbin/beretos-maj" "$R/usr/sbin/beretos-affichage" "$R/usr/sbin/beretos-veille" "$R/usr/sbin/beretos-options" "$R/usr/sbin/beretos-ia" "$R/usr/sbin/wifi" "$R/usr/bin/atelier" \
 	"$R/usr/bin/beretos-info" "$R/usr/bin/docker-compose" "$R/etc/acpi/PWRF/00000080"
 ln -sf podman "$R/usr/bin/docker"
 echo "$VERSION" > "$R/etc/beretos-version"
@@ -111,14 +118,18 @@ cp "$W/packages.txt" "$R/etc/beretos-packages"
 sed -i 's|^\(root:.*\):/bin/sh$|\1:/bin/bash|' "$R/etc/passwd"
 sed -i 's|^root:[^:]*:|root:*:|' "$R/etc/shadow"
 chmod 640 "$R/etc/shadow"
-[ -f "$HERE/authorized_keys" ] || { echo "Il manque rootfs/authorized_keys : y copier VOTRE cle publique SSH (voir README.md)." >&2; exit 1; }
-grep -q '^ssh-' "$HERE/authorized_keys" && ! grep -q PRIVATE "$HERE/authorized_keys"
-install -m 600 "$HERE/authorized_keys" "$R/etc/ssh/authorized_keys"
+if [ "${PROFIL:-pc}" = pc ]; then
+	: > "$W/authorized_keys" # image publique : aucune cle, l'utilisateur pose la sienne sur la cle USB
+else
+	cp "$HERE/authorized_keys" "$W/authorized_keys" 2>/dev/null || { echo "Il manque rootfs/authorized_keys : y copier VOTRE cle publique SSH (voir README.md)." >&2; exit 1; }
+	grep -q '^ssh-' "$W/authorized_keys" && ! grep -q PRIVATE "$W/authorized_keys"
+fi
+install -m 600 "$W/authorized_keys" "$R/etc/ssh/authorized_keys"
 chmod 700 "$R/root"
 rm -f "$R/var/log/apk.log"
 mkdir -p "$R/data" "$R/mnt/bulk" "$R/newroot" "$R/var/empty" "$R/var/tmp"
 : > "$R/etc/motd"
-# Micrologiciel de la carte Wi-Fi du NUC seulement (le paquet complet pese 140 Mo).
+# Micrologiciel de la carte Wi-Fi Intel 8265 et 8260 seulement (le paquet complet pese 140 Mo).
 apk fetch -o "$DL/cache" linux-firmware-intel >/dev/null
 mkdir -p "$R/lib/firmware"
 for f in 8265-36 8000C-36; do

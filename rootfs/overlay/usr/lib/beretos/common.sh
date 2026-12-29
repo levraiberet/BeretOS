@@ -1,6 +1,9 @@
 # Fonctions partagees (sh busybox).
 log() { echo "beretos: $*" > /dev/kmsg 2>/dev/null; }
 
+# Machine pour laquelle BeretOS est regle au plus pres. Ailleurs, les reglages du fabricant sont gardes.
+carte_fragile() { case $(cat /sys/class/dmi/id/board_name 2>/dev/null) in NUC7i[357]BN*) return 0 ;; esac; return 1; }
+
 uptime_s() { cut -d. -f1 /proc/uptime; }
 
 wait_file() { while [ ! -e "$1" ]; do sleep 0.1; done; }
@@ -9,6 +12,12 @@ cmdline_opt() { # cmdline_opt nom : valeur de beretos.<nom>= sur la ligne du noy
 	for w in $(cat /proc/cmdline); do
 		case $w in "beretos.$1="*) echo "${w#*=}" ;; esac
 	done
+}
+
+option() { # option nom defaut : ligne du noyau, sinon /data/beretos/options (beretos-options)
+	_v=$(cmdline_opt "$1")
+	[ -n "$_v" ] || _v=$(sed -n "s/^$1=//p" "${BERETOS_OPTIONS:-/data/beretos/options}" 2>/dev/null)
+	echo "${_v:-$2}"
 }
 
 # Relance un service tant que le systeme ne s'arrete pas (attente croissante).
@@ -40,7 +49,7 @@ read_temps() {
 			read -r _v 2>/dev/null < "$_f" || continue
 			[ "$_v" -gt 0 ] 2>/dev/null && [ "$_v" -lt 125000 ] || continue
 			case $_n in
-			coretemp) [ "$_v" -gt "${CPU_T:-0}" ] && CPU_T=$_v ;;
+			coretemp | k10temp) [ "$_v" -gt "${CPU_T:-0}" ] && CPU_T=$_v ;;
 			pch*) PCH_T=$_v ;;
 			nvme | drivetemp) [ "$_v" -gt "${DISK_T:-0}" ] && DISK_T=$_v ;;
 			esac

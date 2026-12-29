@@ -1,5 +1,5 @@
 #!/bin/bash
-# « dither » fige le NUC : on part des reglages les plus doux vers les plus durs, le dernier annonce est celui qui fige
+# « dither » fige le mini PC : on part des reglages les plus doux vers les plus durs, le dernier annonce est celui qui fige
 P=169.254.59.240; U=/data/banc/u; for d in proc sys dev dev/shm tmp; do mount --bind /$d $U/$d; done
 R=/sys/class/powercap/intel-rapl:0; S=/sys/devices/system/cpu/intel_pstate
 dit() { echo "$*" > /dev/udp/$P/6666; echo "$*" >> /data/banc/resultats/dither.txt; }

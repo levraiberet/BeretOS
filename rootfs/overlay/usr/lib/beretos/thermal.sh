@@ -1,5 +1,5 @@
 #!/bin/sh
-# Protection thermique (refroidissement du NUC defaillant).
+# Protection thermique (refroidissement du mini PC defaillant).
 # 1. Limite de puissance (RAPL) : le processeur la tient lui-meme, en millisecondes, donc sans pointe entre deux mesures.
 #    Elle s'apprend : baisse des 86 C ; monte seulement quand la machine tire vraiment cette puissance et reste sous 78 C.
 #    Rien n'est appris la premiere minute : la chaleur vient alors du BIOS (pleine puissance), pas de notre limite.
@@ -46,6 +46,7 @@ power() { # watts tires depuis la derniere mesure, dans PW ; vide si inconnu
 
 if read -r w_max 2>/dev/null < "$RAPL/constraint_0_max_power_uw" && w_max=$((w_max / 1000000)) && [ "$w_max" -gt $W_MIN ]; then
 	echo 1000000 > "$RAPL/constraint_0_time_window_us" 2>/dev/null # moyenne sur 1 s : le BIOS met 28 s, trop long pour ce refroidissement
+	carte_fragile || W_START=$w_max # refroidissement suppose sain ailleurs : on part de la limite du BIOS
 	limit $W_START 2>/dev/null || watts=
 	[ -z "$watts" ] && log "thermique : limite de puissance indisponible"
 fi

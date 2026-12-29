@@ -1,6 +1,6 @@
 #!/bin/bash
 # Banc du navigateur sur vela-build (voir essai-web.py). Usage : ESPACE=web bash essai-web.sh <dossier resultat> <mesure> [args...]
-# Comme essai.sh, mais avec SA copie des logiciels (~/beretos/espaces/$ESPACE/racine) et 4 fils, comme le NUC.
+# Comme essai.sh, mais avec SA copie des logiciels (~/beretos/espaces/$ESPACE/racine) et 4 fils, comme le mini PC.
 # RACINE=... et BANC=... pour deux mesures a la fois (copies par liens durs), COEURS=4-7 pour la seconde.
 set -eu
 E=${ESPACE:-web} SDK=${HOME:?}/beretos/bureau/sdk-${BANC:-${ESPACE:-web}} A=${RACINE:-$HOME/beretos/espaces/${ESPACE:-web}/racine}

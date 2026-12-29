@@ -176,9 +176,9 @@ def healthy(version, since):
 
 def push(name):
     env = dict(os.environ, BERETOS_DATA_DIR=str(DATA))
-    out = subprocess.run([sys.executable, str(DEPLOY / "nuc.py"), "push", "--file", str(IMAGES / f"{name}.efi"),
+    out = subprocess.run([sys.executable, str(DEPLOY / "machine.py"), "push", "--file", str(IMAGES / f"{name}.efi"),
                           "--no-reboot"], capture_output=True, text=True, env=env)
-    step(f"nuc.py push {name} -> {out.returncode} : {out.stdout.strip() or out.stderr.strip()}")
+    step(f"machine.py push {name} -> {out.returncode} : {out.stdout.strip() or out.stderr.strip()}")
     return out
 
 
@@ -222,7 +222,7 @@ def chain_test():
         step("reset : v1 resservie et confirmee")
         vm.stop()
 
-        # fichier tronque : nuc.py le refuse ; depose de force, le serveur le refuse aussi
+        # fichier tronque : machine.py le refuse ; depose de force, le serveur le refuse aussi
         assert push("v4-tronquee").returncode != 0
         shutil.copy(IMAGES / "v4-tronquee.efi", DATA / "beretos.efi")
         t = time.time()
@@ -255,22 +255,22 @@ def real_image_test():
     vm = None
     try:
         env = dict(os.environ, BERETOS_DATA_DIR=str(DATA))
-        nuc = [sys.executable, str(DEPLOY / "nuc.py")]
-        step(sh(sys.executable, str(DEPLOY / "nuc.py"), "status").splitlines()[1])
-        subprocess.run(nuc + ["push", "--file", str(efi), "--no-reboot"], check=True, env=env)
+        machine = [sys.executable, str(DEPLOY / "machine.py")]
+        step(sh(sys.executable, str(DEPLOY / "machine.py"), "status").splitlines()[1])
+        subprocess.run(machine + ["push", "--file", str(efi), "--no-reboot"], check=True, env=env)
         t = time.time()
         vm = Vm("real")
         h = wait(healthy(version, t), 700, "sante de l'image reelle")
         step(f"image reelle {version} : PXE puis sante ok en {time.time() - t:.0f} s en emulation "
              f"(boot_ms {h['boot_ms']}, horloge {h.get('clock')})")
         assert status()["images"]["beretos-good.efi"]["sha256"] == status()["images"]["beretos.efi"]["sha256"]
-        print(subprocess.run(nuc + ["status"], capture_output=True, text=True, env=env).stdout)
+        print(subprocess.run(machine + ["status"], capture_output=True, text=True, env=env).stdout)
         vm.stop()
 
         # image cassee : le noyau seul, PE valide sans initramfs -> panique, panic=10, redemande PXE
         good = sha_of(efi)
         broken = BASE / "out/bzImage"
-        subprocess.run(nuc + ["push", "--file", str(broken), "--sha256", sha_of(broken), "--no-reboot"],
+        subprocess.run(machine + ["push", "--file", str(broken), "--sha256", sha_of(broken), "--no-reboot"],
                        check=True, env=env)
         t = time.time()
         vm = Vm("real-casse")

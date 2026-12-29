@@ -3,7 +3,7 @@
 # au serveur DHCP. ok=true seulement si tout passe ; ne depend ni d'Internet ni
 # de NTP.
 # Si les controles locaux echouent sans interruption pendant 5 minutes apres le
-# demarrage, on redemarre pour que le serveur PXE serve l'image de secours.
+# demarrage, on redemarre (mini PC seulement) pour que le serveur PXE serve l'image de secours.
 # Un serveur injoignable ne declenche JAMAIS de redemarrage, et des que les
 # controles locaux ont reussi une fois, seuls les services sont relances.
 # Ligne du noyau : beretos.noreboot, beretos.health_deadline=<secondes>.
@@ -15,7 +15,7 @@ deadline=${deadline:-300}
 local_check() {
 	[ -e /run/beretos/storage.ready ] || { fail=stockage; return 1; }
 	ifc=$(cat /run/beretos/iface 2>/dev/null)
-	[ -n "$ifc" ] && [ -e "/sys/class/net/$ifc" ] || { fail=reseau; return 1; }
+	! carte_fragile || { [ -n "$ifc" ] && [ -e "/sys/class/net/$ifc" ]; } || { fail=reseau; return 1; }
 	echo | timeout 3 nc 127.0.0.1 22 2>/dev/null | grep -q '^SSH-' || { fail=sshd; return 1; }
 	timeout 90 podman info >/dev/null 2>/var/log/podman-info.log || { fail=podman; return 1; }
 }
@@ -37,7 +37,13 @@ while :; do
 			beretos-maj annonce
 			exit 0
 		fi
-		echo "sain, serveur de sante injoignable" > /run/beretos/health
+		# Sain, sans serveur BeretOS sur le cable : le cas de presque tous les PC. Quelques essais espaces, puis plus rien.
+		echo ok > /run/beretos/health
+		for t in 1 2 4 8 15 30 60 120; do
+			sleep $t
+			post true "$boot_ms" && { beretos-maj annonce; break; }
+		done
+		exit 0
 	else
 		echo "echec : $fail" > /run/beretos/health
 		# boot_ms vide = les controles locaux n'ont jamais reussi.
@@ -45,7 +51,7 @@ while :; do
 			if [ -z "$bad_sent" ] && [ "$(uptime_s)" -ge $((deadline * 2 / 5)) ]; then
 				post false "$(ms)" && bad_sent=1
 			fi
-			if [ "$(uptime_s)" -ge "$deadline" ] && ! grep -qw beretos.noreboot /proc/cmdline; then
+			if carte_fragile && [ "$(uptime_s)" -ge "$deadline" ] && ! grep -qw beretos.noreboot /proc/cmdline; then
 				log "controles locaux en echec ($fail) depuis ${deadline} s : redemarrage"
 				reboot
 				exit 1

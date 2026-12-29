@@ -4,7 +4,7 @@ PubkeyAuthentication yes
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
-AuthorizedKeysFile /etc/ssh/authorized_keys
+AuthorizedKeysFile /etc/ssh/authorized_keys /data/beretos/authorized_keys /run/beretos/authorized_keys
 UseDNS no
 PrintMotd no
 ClientAliveInterval 30

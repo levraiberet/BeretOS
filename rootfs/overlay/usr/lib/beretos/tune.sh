@@ -8,23 +8,15 @@ if [ -e /sys/block/zram0/disksize ]; then
 	echo "$((mem_kb / 2))K" > /sys/block/zram0/disksize &&
 		mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
 fi
-# powersave + EPP balance_performance : en "performance" ce NUC chauffe a 93 C
-# au repos. beretos.gov=performance sur la ligne du noyau pour revenir.
-gov=$(cmdline_opt gov)
-for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
-	[ -w "$f" ] && echo "${gov:-powersave}" > "$f"
-done
-if [ "${gov:-powersave}" = powersave ]; then
-	for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
-		[ -w "$f" ] && echo balance_performance > "$f"
-	done
-fi
+# Attentes internes du noyau raccourcies : creer et detruire un conteneur en enchaine plusieurs (78 -> 54 ms, reseau 264 -> 184).
+echo 1 > /sys/kernel/rcu_expedited 2>/dev/null
 # Liaison SATA en veille entre deux acces : 0,3 W de moins au repos, debit identique.
 for p in /sys/class/scsi_host/host*/link_power_management_policy; do
 	[ -w "$p" ] && echo med_power_with_dipm > "$p"
 done
 # Son : charge une fois le bureau affiche. Le bureau regle la sortie, le volume et les droits.
-( modprobe -q snd_hda_intel power_save=1; modprobe -q snd_usb_audio; modprobe -q snd_aloop pcm_substreams=1 ) &
+( wait_file /run/beretos/storage.ready
+  [ "$(option son oui)" = oui ] && { modprobe -q snd_hda_intel power_save=1; modprobe -q snd_usb_audio; modprobe -q snd_aloop pcm_substreams=1; } ) &
 # Ordonnanceur d'E/S : mq-deadline sur SSD, bfq sur disque a plateaux.
 i=0
 while [ ! -e /run/beretos/storage.ready ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
@@ -33,9 +25,22 @@ for q in /sys/block/sd*/queue; do
 	if [ "$(cat $q/rotational)" = 0 ]; then s=mq-deadline; else s=bfq; fi
 	echo $s > "$q/scheduler" 2>/dev/null
 done
+# powersave + EPP balance_performance : en "performance", un petit boitier chauffe
+# meme au repos. beretos-options gov performance pour changer.
+gov=$(option gov powersave)
+for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+	[ -w "$f" ] && echo "$gov" > "$f"
+done
+if [ "$gov" = powersave ]; then
+	for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+		[ -w "$f" ] && echo balance_performance > "$f"
+	done
+fi
+# Programmes Windows reconnus par le noyau.
+/usr/lib/beretos/exe.sh "$(option exe oui)"
 # Firefox pret en RAM, deja decompresse : une fois le demarrage fini, en priorite minimale. Le noyau reprend
-# cette memoire des qu'un programme en a besoin. beretos.precharge=non pour s'en passer.
-if [ "$(cmdline_opt precharge)" != non ] && [ ! -e /data/beretos/affichage-coupe ] && [ -s /data/logiciels/logiciels.sqsh ] &&
+# cette memoire des qu'un programme en a besoin. beretos-options precharge non pour s'en passer.
+if [ "$(option precharge oui)" != non ] && [ ! -e /data/beretos/affichage-coupe ] && [ -s /data/logiciels/logiciels.sqsh ] &&
 	[ "$(awk '/^MemAvailable/ {print $2}' /proc/meminfo)" -gt 4000000 ]; then
 	sleep 4
 	# un quart de coeur au plus : la lecture dure un peu plus longtemps, sans pointe de chaleur

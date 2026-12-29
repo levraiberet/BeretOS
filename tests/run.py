@@ -2,7 +2,7 @@
 """Lanceur des tests BeretOS.
 
   QEMU (sur vela-build) :  python3 run.py --target qemu --image beretos|alpine [--suite func|bench|all]
-  Vrai NUC (depuis le PC): python  run.py --target nuc [--host 169.254.77.2]
+  Vrai mini PC (depuis le PC): python  run.py --target machine [--host 169.254.77.2]
 """
 import argparse
 import contextlib
@@ -209,7 +209,7 @@ class Env:
 
     def stop(self):
         if self.guest:
-            if self.target == "nuc":  # ne rien laisser derrière soi sur la vraie machine
+            if self.target == "machine":  # ne rien laisser derrière soi sur la vraie machine
                 self.guest.run(f"podman rmi {images.BASE} >/dev/null 2>&1; true", 60)
             self.guest.close()
         for t in self.tunnels:
@@ -230,7 +230,7 @@ def summary(data):
     m = data["meta"]
     lines = [f"BeretOS tests — cible={m['target']} image={m['image']} version={m.get('version')} noyau={m.get('kernel')} accel={m.get('accel')}"]
     if m.get("accel") == "tcg":
-        lines.append("!!! QEMU SANS KVM : les mesures ne valent que pour comparer deux versions entre elles, pas pour le NUC !!!")
+        lines.append("!!! QEMU SANS KVM : les mesures ne valent que pour comparer deux versions entre elles, pas pour le mini PC !!!")
     if data.get("func"):
         count = {s: sum(r["status"] == s for r in data["func"]) for s in ("pass", "fail", "error", "skip")}
         lines.append(f"Fonctionnel : {count['pass']} réussis, {count['fail']} échecs, {count['error']} erreurs, "
@@ -257,17 +257,17 @@ def isolate(argv):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--target", choices=("qemu", "nuc"), default="qemu")
+    ap.add_argument("--target", choices=("qemu", "machine"), default="qemu")
     ap.add_argument("--image", choices=("beretos", "alpine"), default="beretos")
     ap.add_argument("--suite", choices=("func", "bench", "all"), default="func")
     ap.add_argument("--only", help="noms de tests séparés par des virgules")
     ap.add_argument("--no-destructive", action="store_true")
     ap.add_argument("-j", "--jobs", type=int, default=3)
     ap.add_argument("--inject", help="pannes volontaires : " + ",".join(FAULTS))
-    ap.add_argument("--host", default=os.environ.get("BERETOS_NUC", "169.254.77.2"))
+    ap.add_argument("--host", default=os.environ.get("BERETOS_MACHINE", "169.254.77.2"))
     ap.add_argument("--port", type=int, default=22)
     ap.add_argument("--key", default=str(HERE.parent / "keys" / "beretos_ed25519"))
-    ap.add_argument("--web-port", type=int, default=18080, help="port publié testé sur la cible nuc")
+    ap.add_argument("--web-port", type=int, default=18080, help="port publié testé sur la cible machine")
     ap.add_argument("--timeout-factor", type=float, default=1)
     ap.add_argument("--net", choices=tuple(NETS), default="apipa")
     ap.add_argument("--kernel", default=str(OUT / "bzImage"))
@@ -292,10 +292,10 @@ def main():
             subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
         elif not args.no_netns:
             isolate(sys.argv[1:])
-    if args.target == "nuc":
+    if args.target == "machine":
         args.image = "beretos"
         if args.inject:
-            sys.exit("pas de panne volontaire sur le vrai NUC")
+            sys.exit("pas de panne volontaire sur le vrai mini PC")
     out = Path(args.out or HERE / "results" / f"{args.target}-{args.image}-{args.suite}-{time.strftime('%Y%m%d-%H%M%S')}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     args.out = str(out)

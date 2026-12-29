@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sur vela-build : construit logiciels.sqsh (outils de developpement, Firefox), lu a la demande depuis le SSD du NUC.
+# Sur vela-build : construit logiciels.sqsh (outils de developpement, Firefox), lu a la demande depuis le SSD du mini PC.
 set -e
 D=$(cd "$(dirname "$0")" && pwd) A=${HOME:?}/beretos/atelier W=${HOME:?}/beretos/rootfs/work
 mkdir -p "$A"; cd "$A"; R=$A/racine

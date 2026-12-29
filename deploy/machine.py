@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Pilotage du NUC depuis le PC : push, status, logs, reboot, rollback, wait-healthy, fix-key.
+"""Pilotage du mini PC depuis le PC : push, status, logs, reboot, rollback, wait-healthy, fix-key.
 
 Variables d'environnement :
   BERETOS_BUILD       destination SSH de la machine de build (alias ~/.ssh/config ou user@hote)
   BERETOS_SERVER      adresse de controle du serveur d'amorcage (defaut 127.0.0.1)
 
-Les adresses du cable (PC et NUC) sont celles que le serveur a notees dans data/state.json.
+Les adresses du cable (PC et mini PC) sont celles que le serveur a notees dans data/state.json.
 Sous Windows, lancer avec C:\\Python314\\python.exe.
   BERETOS_DATA_DIR    dossier des images et de l'etat (defaut deploy/data)
 """
@@ -35,7 +35,7 @@ DATA = srv.DEFAULT_DATA
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-MAC = srv.NUC_MAC
+MAC = srv.MACHINE_MAC
 
 
 def api(path, body=None):
@@ -57,7 +57,7 @@ def status():
     return srv.Store(DATA).status(), False
 
 
-BIOS_HINT = ("NUC eteint, cable debranche, ou reglages BIOS perdus (pile CMOS) : "
+BIOS_HINT = ("mini PC eteint, cable debranche, ou reglages BIOS perdus (pile CMOS) : "
              "verifier boot reseau UEFI en premier et Secure Boot desactive")
 
 
@@ -77,30 +77,30 @@ def diagnose(state, since=0):
         return f"IMAGE SERVIE MAIS SANTE ABSENTE (transmise il y a {state['now'] - delivered:.0f} s)"
     if health.get("ok") is True:
         return "demarrage confirme sain"
-    return "IMAGE SERVIE, LE NUC SIGNALE ok=false"
+    return "IMAGE SERVIE, LE mini PC SIGNALE ok=false"
 
 
 def addresses():
-    """(adresse du PC sur le cable, adresse du NUC)."""
+    """(adresse du PC sur le cable, adresse du mini PC)."""
     state, _ = status()
-    if not state.get("nuc_ip"):
-        sys.exit("adresse du NUC inconnue : lancer d'abord python deploy/pxe_server.py")
-    return state["server_ip"], state["nuc_ip"]
+    if not state.get("machine_ip"):
+        sys.exit("adresse du mini PC inconnue : lancer d'abord python deploy/pxe_server.py")
+    return state["server_ip"], state["machine_ip"]
 
 
-def nuc_reachable():
+def machine_reachable():
     try:
-        pc, nuc = addresses()
+        pc, machine = addresses()
         # l'adresse source choisit la carte : plusieurs interfaces ont une route 169.254/16
-        socket.create_connection((nuc, 22), timeout=1.5, source_address=(pc, 0)).close()
+        socket.create_connection((machine, 22), timeout=1.5, source_address=(pc, 0)).close()
         return True
     except (OSError, SystemExit):
         return False
 
 
 def wake(timeout=40):
-    """Reveille le NUC par le cable (paquet magique) et attend SSH ; vrai s'il repond."""
-    if nuc_reachable():
+    """Reveille le mini PC par le cable (paquet magique) et attend SSH ; vrai s'il repond."""
+    if machine_reachable():
         return True
     pc, _ = addresses()
     magic = b"\xff" * 6 + bytes.fromhex(MAC.replace(":", "")) * 16
@@ -114,28 +114,28 @@ def wake(timeout=40):
                     s.sendto(magic, (to, 9))
                 except OSError:
                     pass
-        if nuc_reachable():
+        if machine_reachable():
             return True
         time.sleep(0.5)
     return False
 
 
 def cmd_run(args):
-    """Reveille le NUC si besoin, puis lance la commande."""
+    """Reveille le mini PC si besoin, puis lance la commande."""
     if not wake():
-        sys.exit("le NUC ne repond pas : appuyer sur son bouton, ou verifier le cable")
-    return ssh_nuc(args.commande, args.timeout)
+        sys.exit("le mini PC ne repond pas : appuyer sur son bouton, ou verifier le cable")
+    return ssh_machine(args.commande, args.timeout)
 
 
-def ssh_nuc(command, timeout=60, data=None):
+def ssh_machine(command, timeout=60, data=None):
     if subprocess.run(["ssh-keygen", "-y", "-P", "", "-f", str(KEY)], capture_output=True).returncode:
-        sys.exit(f"SSH refuse la cle {KEY} (droits trop ouverts ?). Lancer : python deploy/nuc.py fix-key")
-    # Le NUC tourne en RAM : sa cle d'hote change a chaque demarrage, et le lien est un cable direct.
-    pc, nuc = addresses()
+        sys.exit(f"SSH refuse la cle {KEY} (droits trop ouverts ?). Lancer : python deploy/machine.py fix-key")
+    # Le mini PC tourne en RAM : sa cle d'hote change a chaque demarrage, et le lien est un cable direct.
+    pc, machine = addresses()
     return subprocess.run(["ssh", "-b", pc, "-i", str(KEY), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
                            "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no",
                            "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
-                           f"root@{nuc}", command], timeout=timeout, input=data).returncode
+                           f"root@{machine}", command], timeout=timeout, input=data).returncode
 
 
 def cmd_fix_key(_):
@@ -158,15 +158,15 @@ done; umount $d; """
 
 
 def reboot(network=False):
-    print("redemarrage du NUC par SSH")
+    print("redemarrage du mini PC par SSH")
     try:
-        code = ssh_nuc((NET_ONCE if network else "") + "sync; reboot")
+        code = ssh_machine((NET_ONCE if network else "") + "sync; reboot")
     except subprocess.TimeoutExpired:
         code = 124
     if code not in (0, 255):
         print(f"reboot : code {code}")
     if code:
-        print("SSH sans reponse propre : si le NUC ne redemarre pas, couper puis remettre son alimentation")
+        print("SSH sans reponse propre : si le mini PC ne redemarre pas, couper puis remettre son alimentation")
     return code
 
 
@@ -215,7 +215,7 @@ def cmd_push(args):
         reboot(network=True)
     if args.wait:
         code = wait_healthy(digest, since, args.timeout)
-        if code == 0 and ssh_nuc("true"):
+        if code == 0 and ssh_machine("true"):
             print("SSH REFUSE sur cette image : elle ne va pas sur le SSD")
             return 1
         if code == 0 and not args.no_disk:
@@ -225,11 +225,11 @@ def cmd_push(args):
 
 
 def install_disk(data, digest):
-    """Copie l'image confirmee saine sur le SSD du NUC, pour demarrer sans le PC."""
-    code = ssh_nuc(f"blkid | grep -q 'LABEL=\"BERETOS_EFI\"' || exit 3; t=$(mktemp); cat > $t; "
+    """Copie l'image confirmee saine sur le SSD du mini PC, pour demarrer sans le PC."""
+    code = ssh_machine(f"blkid | grep -q 'LABEL=\"BERETOS_EFI\"' || exit 3; t=$(mktemp); cat > $t; "
                    f"beretos-disk install $t {digest}; r=$?; rm -f $t; exit $r", 120, data)
     if code == 3:
-        print("pas de SSD BeretOS dans le NUC : demarrage par le PC uniquement")
+        print("pas de SSD BeretOS dans le mini PC : demarrage par le PC uniquement")
         return 0
     return code
 
@@ -239,7 +239,7 @@ def cmd_software(args):
     source = Path(args.file)
     with source.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
-    pc, nuc = addresses()
+    pc, machine = addresses()
     # l'ancien fichier, s'il est ouvert, reste lisible jusqu'au redemarrage ; les ajouts (apk add) sont lies a sa version
     command = (f"d=/data/logiciels; mountpoint -q /data || exit 3; mkdir -p $d; t=$d/arrivee; cat > $t; "
                f"[ \"$(sha256sum < $t | cut -d' ' -f1)\" = {digest} ] || {{ rm -f $t; exit 4; }}; "
@@ -248,23 +248,23 @@ def cmd_software(args):
         code = subprocess.run(["ssh", "-b", pc, "-i", str(KEY), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
                                "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no", "-o", "Compression=no",
                                "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
-                               f"root@{nuc}", command], stdin=f, timeout=900).returncode
+                               f"root@{machine}", command], stdin=f, timeout=900).returncode
     print({0: "logiciels en place, pris en compte au prochain demarrage si d'anciens etaient ouverts",
-           3: "pas de SSD de donnees dans le NUC", 4: "copie abimee, rien n'a ete remplace"}.get(code, f"echec, code {code}"))
+           3: "pas de SSD de donnees dans le mini PC", 4: "copie abimee, rien n'a ete remplace"}.get(code, f"echec, code {code}"))
     return code
 
 
 def ssh_out(command):
-    """Comme ssh_nuc, mais rend la sortie ; None si le NUC ne repond pas."""
-    pc, nuc = addresses()
+    """Comme ssh_machine, mais rend la sortie ; None si le mini PC ne repond pas."""
+    pc, machine = addresses()
     r = subprocess.run(["ssh", "-b", pc, "-i", str(KEY), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
                         "-o", "ConnectTimeout=3", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                        "-o", "LogLevel=ERROR", f"root@{nuc}", command], capture_output=True, text=True, timeout=30)
+                        "-o", "LogLevel=ERROR", f"root@{machine}", command], capture_output=True, text=True, timeout=30)
     return None if r.returncode == 255 else r.stdout.strip()
 
 
 def cmd_maj(args):
-    """Mise a jour du SSD : image signee ici, essayee une fois par le NUC, adoptee seulement si elle est saine."""
+    """Mise a jour du SSD : image signee ici, essayee une fois par le mini PC, adoptee seulement si elle est saine."""
     source = Path(args.file)
     data = source.read_bytes()
     bad = srv.check_efi(data)
@@ -276,16 +276,16 @@ def cmd_maj(args):
         subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(KEY), "-n", "beretos-maj", str(copie)], check=True, capture_output=True)
         signature = Path(f"{copie}.sig").read_bytes()
     nom = f"/data/maj/{re.sub('[^A-Za-z0-9._-]', '-', source.name)}"
-    if (ssh_nuc(f"mkdir -p /data/maj; rm -f /data/maj/*; cat > {nom}", 120, data) or ssh_nuc(f"cat > {nom}.sig; sync", 60, signature)):
+    if (ssh_machine(f"mkdir -p /data/maj; rm -f /data/maj/*; cat > {nom}", 120, data) or ssh_machine(f"cat > {nom}.sig; sync", 60, signature)):
         sys.exit("envoi impossible, rien n'est change")
-    srv.atomic_write(DATA / srv.PROPOSED_NAME, data) # servie par le reseau des que le NUC annonce l'avoir adoptee
+    srv.atomic_write(DATA / srv.PROPOSED_NAME, data) # servie par le reseau des que le mini PC annonce l'avoir adoptee
     if args.proposer:
-        print("proposee : a installer depuis Parametres sur le NUC")
+        print("proposee : a installer depuis Parametres sur le mini PC")
         return 0
     avant = ssh_out("cat /proc/sys/kernel/random/boot_id")
-    if ssh_nuc("beretos-maj essai", 120):
+    if ssh_machine("beretos-maj essai", 120):
         return 1
-    ssh_nuc("sync; (sleep 1; reboot) > /dev/null 2>&1 &")
+    ssh_machine("sync; (sleep 1; reboot) > /dev/null 2>&1 &")
     end = time.time() + args.timeout
     while time.time() < end:
         time.sleep(3)
@@ -348,7 +348,7 @@ def cmd_status(_):
     for key, label in (("pxe_seen", "DHCP PXE"), ("boot_request", "demande image"), ("delivered_at", "image servie")):
         when = state.get(key)
         print(f"{label:<15}: " + (f"il y a {state['now'] - when:.0f} s" if when else "jamais"))
-    print(f"SSH du NUC     : {'repond' if nuc_reachable() else 'ne repond pas'}")
+    print(f"SSH du mini PC     : {'repond' if machine_reachable() else 'ne repond pas'}")
     for name, img in state["images"].items():
         flag = " (EN ECHEC : " + state["failed"][img["sha256"]] + ")" if img["sha256"] in state["failed"] else ""
         print(f"{name:<15}: {img['sha256'][:12]}  {img['size'] / 1e6:.1f} Mo{flag}")
@@ -370,7 +370,7 @@ def cmd_logs(args):
         print("\n".join(path.read_text("utf-8", "replace").splitlines()[-args.lines:]))
         return 0
     n = args.lines
-    return ssh_nuc(f"dmesg | tail -n {n}; for f in /var/log/messages /var/log/*.log; do "
+    return ssh_machine(f"dmesg | tail -n {n}; for f in /var/log/messages /var/log/*.log; do "
                    f"[ -f \"$f\" ] && {{ echo \"== $f\"; tail -n {n} \"$f\"; }}; done; true")
 
 
@@ -388,13 +388,13 @@ def cmd_rollback(args):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
-    s = sub.add_parser("push", help="mettre en service une nouvelle image et redemarrer le NUC")
+    s = sub.add_parser("push", help="mettre en service une nouvelle image et redemarrer le mini PC")
     s.add_argument("--file", help="image locale au lieu de la machine de build")
     s.add_argument("--sha256")
     s.add_argument("--remote-path", default="beretos/out/beretos.efi")
     s.add_argument("--no-reboot", action="store_true")
     s.add_argument("--wait", action="store_true", help="attendre la confirmation de sante")
-    s.add_argument("--no-disk", action="store_true", help="ne pas mettre a jour le SSD du NUC")
+    s.add_argument("--no-disk", action="store_true", help="ne pas mettre a jour le SSD du mini PC")
     s.add_argument("--timeout", type=float, default=300)
     s.set_defaults(func=cmd_push)
     s = sub.add_parser("maj", help="mettre a jour le SSD : image signee, essayee une fois, adoptee si elle est saine")
@@ -402,7 +402,7 @@ def main(argv=None):
     s.add_argument("--proposer", action="store_true", help="l'envoyer seulement ; elle s'installe depuis Parametres")
     s.add_argument("--timeout", type=float, default=120)
     s.set_defaults(func=cmd_maj)
-    s = sub.add_parser("logiciels", help="envoyer logiciels.sqsh (vim, gcc, Firefox...) sur le SSD du NUC")
+    s = sub.add_parser("logiciels", help="envoyer logiciels.sqsh (vim, gcc, Firefox...) sur le SSD du mini PC")
     s.add_argument("file")
     s.set_defaults(func=cmd_software)
     sub.add_parser("status").set_defaults(func=cmd_status)
@@ -411,7 +411,7 @@ def main(argv=None):
     s.add_argument("-n", "--lines", type=int, default=100)
     s.set_defaults(func=cmd_logs)
     sub.add_parser("reboot").set_defaults(func=lambda a: reboot())
-    s = sub.add_parser("cmd", help="reveiller le NUC si besoin et lancer une commande")
+    s = sub.add_parser("cmd", help="reveiller le mini PC si besoin et lancer une commande")
     s.add_argument("commande"); s.add_argument("--timeout", type=float, default=3600)
     s.set_defaults(func=cmd_run)
     s = sub.add_parser("rollback")

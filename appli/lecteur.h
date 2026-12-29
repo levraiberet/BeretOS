@@ -1,5 +1,5 @@
-// Le son du NUC sur ce PC : un tampon qui absorbe les à-coups du réseau, puis WASAPI en mode partagé.
-// Le NUC et le PC n'ont pas la même horloge : la lecture va jusqu'à 0,5 % plus vite ou plus lentement (inaudible)
+// Le son du mini PC sur ce PC : un tampon qui absorbe les à-coups du réseau, puis WASAPI en mode partagé.
+// Le mini PC et le PC n'ont pas la même horloge : la lecture va jusqu'à 0,5 % plus vite ou plus lentement (inaudible)
 // pour garder le tampon à sa cible. Aucune donnée pendant le silence : la sortie s'arrête, le PC peut se mettre en veille.
 #pragma once
 #define COBJMACROS
@@ -76,7 +76,7 @@ static void lecteur_lit(Lecteur *l, int16_t *out, int n) {
 }
 
 // --- sortie Windows ------------------------------------------------------------------
-// prete(true/false) : un périphérique de sortie existe ou non (le NUC garde alors le son chez lui).
+// prete(true/false) : un périphérique de sortie existe ou non (le mini PC garde alors le son chez lui).
 typedef struct { Lecteur *l; void (*prete)(bool); const wchar_t *wav; volatile LONG ok; } Sortie;
 
 static bool appareil(IMMDeviceEnumerator *en, IMMDevice **d, wchar_t *id, int n) { // sortie par défaut et son nom
@@ -169,7 +169,7 @@ static DWORD WINAPI sortie_fil(void *arg) {
 			lecteur_vide(s->l);
 			bool ok = joue_sur(s, en, d, id, ev);
 			IMMDevice_Release(d);
-			if (!ok) dis(s, false); // périphérique inutilisable : le son reste au NUC en attendant
+			if (!ok) dis(s, false); // périphérique inutilisable : le son reste au mini PC en attendant
 			Sleep(ok ? 100 : 1000);
 		} else { dis(s, false); Sleep(1000); }
 	}

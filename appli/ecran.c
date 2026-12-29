@@ -1,6 +1,6 @@
-// Écran BeretOS : voir et piloter le NUC depuis ce PC. ssh.exe (fourni avec Windows) ouvre la session avec la clé du projet
+// Écran BeretOS : voir et piloter le mini PC depuis ce PC. ssh.exe (fourni avec Windows) ouvre la session avec la clé du projet
 // et transmet une clé neuve ; l'image passe ensuite par une connexion directe chiffrée (TLS 1.3, AES-GCM).
-// Le son du NUC arrive par la même connexion (lecteur.h). Protocole : voir bureau/distant.c. Construire : appli/construire.sh
+// Le son du mini PC arrive par la même connexion (lecteur.h). Protocole : voir bureau/distant.c. Construire : appli/construire.sh
 #define _WIN32_WINNT 0x0A00
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -34,7 +34,7 @@ static HANDLE qevent;
 static SOCKET sock = INVALID_SOCKET;
 static uint8_t queue[1 << 21];
 static size_t qlen;
-static wchar_t line1[128] = L"Connexion au NUC", line2[256] = L"";
+static wchar_t line1[128] = L"Connexion au mini PC", line2[256] = L"";
 static wchar_t base[MAX_PATH], custom[1024], test_out[MAX_PATH];
 static bool full, keys[256];
 static uint8_t mouse_btn;
@@ -43,7 +43,7 @@ static HHOOK hook;
 static Lecteur lecteur;
 static Sortie sortie = {.l = &lecteur};
 
-// --- chiffrement : enregistrements TLS 1.3, comme le noyau du NUC ---
+// --- chiffrement : enregistrements TLS 1.3, comme le noyau du mini PC ---
 typedef struct { BCRYPT_KEY_HANDLE k; uint8_t iv[12]; uint64_t seq; } Cle;
 static Cle rx, tx;
 static bool cle(Cle *c, const uint8_t *k) {
@@ -105,7 +105,7 @@ static DWORD WINAPI writer(void *p) {
 	}
 	return 0;
 }
-static void sound_ready(bool ok) { post('p', (uint8_t[]){ok}, 1); } // sans périphérique, le son reste au NUC
+static void sound_ready(bool ok) { post('p', (uint8_t[]){ok}, 1); } // sans périphérique, le son reste au mini PC
 static void send_key(int code, bool down) {
 	if (code <= 0 || code > 255 || (!down && !keys[code])) return;
 	keys[code] = down;
@@ -146,11 +146,11 @@ static bool get(void *d, uint32_t n) {
 	}
 	return true;
 }
-static void ask_size(void) { // le NUC sans écran prend la taille de la fenêtre : un pixel pour un pixel
+static void ask_size(void) { // le mini PC sans écran prend la taille de la fenêtre : un pixel pour un pixel
 	static RECT c = {0, 0, 1920, 1080};
 	RECT r;
 	GetClientRect(win, &r);
-	if (r.right >= 64 && r.bottom >= 64) c = r; // fenêtre réduite : la dernière taille connue, sinon le NUC attendrait toujours
+	if (r.right >= 64 && r.bottom >= 64) c = r; // fenêtre réduite : la dernière taille connue, sinon le mini PC attendrait toujours
 	post('s', (uint8_t[]){c.right, c.right >> 8, c.bottom, c.bottom >> 8}, 4);
 }
 static bool resize(int w, int h) {
@@ -215,20 +215,20 @@ static bool json(const char *s, const char *key, wchar_t *out, int n) { // "cle"
 static wchar_t here[40]; // adresse du PC sur le câble
 static bool command(wchar_t *cmd, size_t n) {
 	if (custom[0]) { wcscpy(cmd, custom); return true; }
-	wchar_t p[MAX_PATH], pc[40], nuc[40], known[MAX_PATH];
+	wchar_t p[MAX_PATH], pc[40], machine[40], known[MAX_PATH];
 	static char b[1 << 16];
 	swprintf(p, MAX_PATH, L"%ls\\deploy\\data\\state.json", base);
 	FILE *f = _wfopen(p, L"rb");
 	if (!f) return false;
 	b[fread(b, 1, sizeof b - 1, f)] = 0;
 	fclose(f);
-	if (!json(b, "server_ip", pc, 40) || !json(b, "nuc_ip", nuc, 40)) return false;
+	if (!json(b, "server_ip", pc, 40) || !json(b, "machine_ip", machine, 40)) return false;
 	wcscpy(here, pc);
 	ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\BeretOS", known, MAX_PATH);
 	CreateDirectoryW(known, NULL);
 	swprintf(cmd, n, L"C:\\Windows\\System32\\OpenSSH\\ssh.exe -T -b %ls -i \"%ls\\keys\\beretos_ed25519\" -o IdentitiesOnly=yes -o BatchMode=yes "
 		L"-o ConnectTimeout=4 -o ServerAliveInterval=3 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=accept-new "
-		L"-o \"UserKnownHostsFile=\\\"%ls\\known_hosts\\\"\" -o LogLevel=ERROR root@%ls \"exec beretos-bureau --direct\"", pc, base, known, nuc);
+		L"-o \"UserKnownHostsFile=\\\"%ls\\known_hosts\\\"\" -o LogLevel=ERROR root@%ls \"exec beretos-bureau --direct\"", pc, base, known, machine);
 	return true;
 }
 static bool dial(HANDLE h) { // lit "BERET2 adresse port clés" puis se connecte
@@ -245,7 +245,7 @@ static bool dial(HANDLE h) { // lit "BERET2 adresse port clés" puis se connecte
 	SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
 	if (here[0] && !custom[0] && InetPtonW(AF_INET, here, &me.sin_addr) == 1) bind(s, (void *)&me, sizeof me);
 	int one = 1, big = 4 << 20;
-	struct tcp_keepalive ka = {1, 3000, 1000}; // NUC débranché sans un mot : la connexion est abandonnée au lieu d'attendre toujours
+	struct tcp_keepalive ka = {1, 3000, 1000}; // mini PC débranché sans un mot : la connexion est abandonnée au lieu d'attendre toujours
 	DWORD nb;
 	WSAIoctl(s, SIO_KEEPALIVE_VALS, &ka, sizeof ka, NULL, 0, &nb, NULL, NULL);
 	setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char *)&one, sizeof one);
@@ -268,10 +268,10 @@ static void state(const wchar_t *a, const wchar_t *b) {
 	PostMessage(win, WM_ETAT, 0, 0);
 }
 static void explain(const char *e) {
-	if (strstr(e, "Permission denied")) state(L"Le NUC refuse la connexion", L"Redémarrez-le : béret, Redémarrer, Redémarrer maintenant.");
-	else if (strstr(e, "IDENTIFICATION") || strstr(e, "verification failed")) state(L"Le NUC a changé d'identité", L"Normal après l'effacement de son disque : supprimez %LOCALAPPDATA%\\BeretOS\\known_hosts. Sinon, vérifiez le câble.");
-	else if (strstr(e, "invalid option") || strstr(e, "not found") || strstr(e, "bureau:")) state(L"Le bureau du NUC ne répond pas", L"Il démarre encore, ou sa version est antérieure à la 0.5.");
-	else state(L"Recherche du NUC", L"Vérifiez qu'il est allumé et relié par le câble Ethernet.");
+	if (strstr(e, "Permission denied")) state(L"Le mini PC refuse la connexion", L"Redémarrez-le : béret, Redémarrer, Redémarrer maintenant.");
+	else if (strstr(e, "IDENTIFICATION") || strstr(e, "verification failed")) state(L"Le mini PC a changé d'identité", L"Normal après l'effacement de son disque : supprimez %LOCALAPPDATA%\\BeretOS\\known_hosts. Sinon, vérifiez le câble.");
+	else if (strstr(e, "invalid option") || strstr(e, "not found") || strstr(e, "bureau:")) state(L"Le bureau du mini PC ne répond pas", L"Il démarre encore, ou sa version est antérieure à la 0.5.");
+	else state(L"Recherche du mini PC", L"Vérifiez qu'il est allumé et relié par le câble Ethernet.");
 }
 static DWORD WINAPI link_loop(void *p) {
 	(void)p;
@@ -282,7 +282,7 @@ static DWORD WINAPI link_loop(void *p) {
 	for (DWORD pause = 0;; Sleep(pause)) { // liaison perdue après avoir marché : on retente tout de suite
 		pause = 2000;
 		wchar_t cmd[2048];
-		if (!command(cmd, 2048)) { state(L"Adresse du NUC inconnue", L"Lancez le serveur du projet une fois : python deploy/pxe_server.py"); continue; }
+		if (!command(cmd, 2048)) { state(L"Adresse du mini PC inconnue", L"Lancez le serveur du projet une fois : python deploy/pxe_server.py"); continue; }
 		HANDLE ir, iw, or, ow, er, ew;
 		SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
 		if (!CreatePipe(&ir, &iw, &sa, 1 << 16) || !CreatePipe(&or, &ow, &sa, 1 << 20) || !CreatePipe(&er, &ew, &sa, 1 << 16)) return 1;
@@ -347,7 +347,7 @@ static int evdev(DWORD sc, bool ext) { // codes clavier PC vers codes Linux
 	for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (t[i].s == sc) return t[i].l;
 	return 0;
 }
-// Actif seulement quand cette fenêtre a le clavier. En plein écran, tout va au NUC (Windows, Alt+Tab compris).
+// Actif seulement quand cette fenêtre a le clavier. En plein écran, tout va au mini PC (Windows, Alt+Tab compris).
 static LRESULT CALLBACK on_key(int n, WPARAM wp, LPARAM lp) {
 	const KBDLLHOOKSTRUCT *k = (void *)lp;
 	if (n != HC_ACTION || GetForegroundWindow() != win || !linked) return CallNextHookEx(NULL, n, wp, lp);

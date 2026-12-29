@@ -5,6 +5,7 @@
 #   INITRAMFS=x.cpio.zst CMDLINE="..." OUT=dir build.sh   -> noyau avec initramfs et ligne de commande integres
 #       (OUT par defaut dans ce cas : ~/beretos/out/integre ; le fichier bzImage produit EST l'image EFI)
 #   MARCH=x86-64-v2 build.sh      -> variante pour emulation/CPU generique (defaut : skylake)
+#   PROFIL=pc build.sh            -> noyau general (beretos-pc.fragment, x86-64-v2)
 #   build.sh --regen              -> regenere beretos.config depuis x86_64_defconfig + beretos.fragment
 #
 # Sans INITRAMFS ni CMDLINE, le noyau accepte un initramfs externe et une ligne de commande classique.
@@ -16,6 +17,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 BASE=${BASE:-$HOME/beretos}
 WORK=${WORK:-$BASE/kernel}
 OUT=${OUT:-}
+if [ "${PROFIL:-pc}" = pc ]; then MARCH=${MARCH:-x86-64-v2}; fi
 MARCH=${MARCH:-skylake}
 INITRAMFS=${INITRAMFS:-}
 CMDLINE=${CMDLINE:-}
@@ -27,6 +29,7 @@ JOBS=${JOBS:-12}
 SRC=$WORK/src/linux-$KVER
 # Un repertoire d'objets par variante ; les appels avec INITRAMFS/CMDLINE reutilisent les objets.
 O=$WORK/build-$MARCH
+[ "${PROFIL:-pc}" = mini ] || O=$O-$PROFIL
 
 export PATH=$BASE/tools/usr/bin:$PATH
 export BISON_PKGDATADIR=$BASE/tools/usr/share/bison
@@ -39,7 +42,7 @@ if [ ! -e /usr/include/libelf.h ]; then
     export LIBRARY_PATH=$WORK/hostlib
 fi
 export KBUILD_BUILD_TIMESTAMP="Thu Dec 24 00:00:00 UTC 2026"
-export KBUILD_BUILD_USER=beretos KBUILD_BUILD_HOST=vela-build KBUILD_BUILD_VERSION=1
+export KBUILD_BUILD_USER=beretos KBUILD_BUILD_HOST=beretos KBUILD_BUILD_VERSION=1
 
 if [ ! -d "$SRC" ]; then
     mkdir -p "$WORK/dl" "$WORK/src" "$WORK/gnupg"; chmod 700 "$WORK/gnupg"
@@ -75,15 +78,24 @@ if [ "${1:-}" = --regen ]; then
     exit 0
 fi
 
-# Firmware integre au noyau : microcode Kaby Lake (06-8e-09) et DMC i915, copies des paquets signes de l'hote.
-FW=$WORK/firmware
-mkdir -p "$FW/intel-ucode" "$FW/i915"
-cp /lib/firmware/intel-ucode/06-8e-09 "$FW/intel-ucode/"
-cp /lib/firmware/i915/kbl_dmc_ver1_04.bin "$FW/i915/"
+# Micrologiciels integres au noyau, pris sur l'hote : microcode et DMC i915. mini : Kaby Lake seulement ;
+# pc : les processeurs des mini PC courants (6e a 13e generation, Celeron et N100, AMD).
+FW=$WORK/firmware-${PROFIL:-pc}
+mkdir -p "$FW/intel-ucode" "$FW/amd-ucode" "$FW/i915"
+if [ "${PROFIL:-pc}" = mini ]; then F="intel-ucode/06-8e-09 i915/kbl_dmc_ver1_04.bin"
+else F="$(cd /lib/firmware && ls -d amd-ucode/microcode_amd_fam1[79a]h.bin* intel-ucode/06-{4e-03,5e-03,8e-09,8e-0a,8e-0b,8e-0c,9e-09,9e-0a,9e-0b,9e-0c,9e-0d,5c-09,7a-01,7a-08,9c-00,7e-05,8c-01,a6-00,a6-01,a5-02,a5-03,97-02,9a-03,9a-04,b7-01,ba-02,be-00} \
+    i915/{skl_dmc_ver1_27,kbl_dmc_ver1_04,bxt_dmc_ver1_07,glk_dmc_ver1_04,icl_dmc_ver1_09,tgl_dmc_ver2_12,rkl_dmc_ver2_03,adls_dmc_ver2_01,adlp_dmc}.bin* 2>/dev/null || true)"; fi
+INTEGRES=
+for f in $F; do
+    n=${f%.zst}; n=${n%.xz}
+    case $f in *.zst) zstd -dcq "/lib/firmware/$f" >"$FW/$n" ;; *.xz) xz -dc "/lib/firmware/$f" >"$FW/$n" ;; *) cp "/lib/firmware/$f" "$FW/$n" ;; esac
+    INTEGRES="$INTEGRES $n"
+done
+[ -n "$INTEGRES" ] || echo "ATTENTION : aucun micrologiciel trouve dans /lib/firmware" >&2
 
 cp "$HERE/beretos.config" "$O/.config"
 "$SRC/scripts/config" --file "$O/.config" \
-    --set-str EXTRA_FIRMWARE "intel-ucode/06-8e-09 i915/kbl_dmc_ver1_04.bin" \
+    --set-str EXTRA_FIRMWARE "${INTEGRES# }" \
     --set-str EXTRA_FIRMWARE_DIR "$FW"
 
 if [ -n "$INITRAMFS" ]; then
@@ -104,7 +116,13 @@ if [ -n "$CMDLINE" ]; then
     "$SRC/scripts/config" --file "$O/.config" --enable CMDLINE_BOOL --set-str CMDLINE "$CMDLINE"
 fi
 
+if [ "${PROFIL:-pc}" = pc ]; then
+    (cd "$O" && "$SRC/scripts/kconfig/merge_config.sh" -m -O . .config "$HERE/beretos-pc.fragment" >merge-pc.log)
+fi
 mk olddefconfig >/dev/null
+if [ "${PROFIL:-pc}" = pc ]; then
+    grep -E '^CONFIG_' "$HERE/beretos-pc.fragment" | while read -r l; do grep -qxF "$l" "$O/.config" || echo "NON APPLIQUE: $l"; done
+fi
 rm -f "$O/usr/initramfs_inc_data"
 mk bzImage modules
 

@@ -4,7 +4,7 @@
 N'ecoute que sur l'adresse de la carte du cable direct, lue au lancement : APIPA 169.254.x.y/16
 (mode sans administrateur) ou 10.77.0.1/24. Toute autre adresse est refusee, ainsi qu'une carte
 qui n'est pas Ethernet ou qui porte une route par defaut : le serveur ne peut pas repondre au
-reseau domestique. Une seconde ecoute sur 127.0.0.1:8077 sert a nuc.py.
+reseau domestique. Une seconde ecoute sur 127.0.0.1:8077 sert a machine.py.
 Sous Linux (tests), --iface est obligatoire et lie le socket DHCP a cette interface.
 """
 import argparse
@@ -31,13 +31,13 @@ BOOT_NAME = "beretos.efi"
 GOOD_NAME = "beretos-good.efi"
 PREV_NAME = "beretos-prev.efi"
 PENDING_NAME = "pending.efi"
-PROPOSED_NAME = "proposee.efi"  # envoyee au NUC, pas encore installee
+PROPOSED_NAME = "proposee.efi"  # envoyee au mini PC, pas encore installee
 DEFAULT_DATA = Path(os.environ.get("BERETOS_DATA_DIR") or Path(__file__).resolve().parent / "data")
 MAGIC = b"\x63\x82\x53\x63"
 
 
 def lire_mac():
-    """Adresse MAC du NUC : BERETOS_MAC, sinon la premiere ligne de deploy/data/mac. Le serveur ne repond qu'a elle."""
+    """Adresse MAC du mini PC : BERETOS_MAC, sinon la premiere ligne de deploy/data/mac. Le serveur ne repond qu'a elle."""
     v = os.environ.get("BERETOS_MAC", "")
     if not v:
         try:
@@ -47,7 +47,7 @@ def lire_mac():
     return v.lower().replace("-", ":") or "02:00:00:00:00:00"  # inconnue : personne n'est servi
 
 
-NUC_MAC = lire_mac()
+MACHINE_MAC = lire_mac()
 
 log = logging.getLogger("beretos")
 
@@ -64,13 +64,13 @@ def norm_mac(mac):
 
 
 def network_for(ip):
-    """(prefixe, adresse du NUC, premiere adresse des MAC supplementaires, routee ?) selon le serveur."""
+    """(prefixe, adresse du mini PC, premiere adresse des MAC supplementaires, routee ?) selon le serveur."""
     addr = ipaddress.IPv4Address(ip)
     if str(addr) == SERVER_IP:
         return 24, "10.77.0.2", "10.77.0.100", True
     if addr in LINK_LOCAL:  # mode sans administrateur : ni passerelle ni DNS
-        nuc = "169.254.77.2" if str(addr) != "169.254.77.2" else "169.254.77.3"
-        return 16, nuc, "169.254.77.100", False
+        machine = "169.254.77.2" if str(addr) != "169.254.77.2" else "169.254.77.3"
+        return 16, machine, "169.254.77.100", False
     if addr.is_loopback:  # tests
         return 24, "10.77.0.2", "10.77.0.100", True
     raise ValueError(f"adresse d'ecoute refusee : {ip} (seulement 169.254.x.y du cable, {SERVER_IP}, "
@@ -85,7 +85,7 @@ def parse_cable(line, name):
     if routes != "0":
         raise ValueError(f"'{name}' porte une route par defaut : ce n'est pas le cable direct")
     if not ip:
-        raise OSError(f"'{name}' n'a pas encore d'adresse IPv4 (NUC eteint ou cable debranche ?)")
+        raise OSError(f"'{name}' n'a pas encore d'adresse IPv4 (mini PC eteint ou cable debranche ?)")
     network_for(ip)
     return ip
 
@@ -160,7 +160,7 @@ class Store:
         self.state = {"pending": None, "last_served": None, "failed": {}, "good": None,
                       "confirmed_version": None, "last_health": None,
                       "pxe_seen": None, "boot_request": None, "delivered_at": None,
-                      "server_ip": None, "nuc_ip": None}
+                      "server_ip": None, "machine_ip": None}
         try:
             self.state.update(json.loads((self.dir / "state.json").read_text("utf-8")))
         except FileNotFoundError:
@@ -171,7 +171,7 @@ class Store:
         self.state["good"] = good[1] if good else None
 
     def seen(self, event):
-        """Horodate un signe de vie du NUC (pxe_seen : DHCP PXE, boot_request : fichier demande)."""
+        """Horodate un signe de vie du mini PC (pxe_seen : DHCP PXE, boot_request : fichier demande)."""
         with self.lock:
             self.state[event] = self.clock()
             self.save()
@@ -213,7 +213,7 @@ class Store:
             self.tick()
             p = self.state["pending"]
             if p:
-                self._fail(p["sha"], "le NUC redemande un demarrage avant confirmation")
+                self._fail(p["sha"], "le mini PC redemande un demarrage avant confirmation")
                 self.state["last_served"] = None
                 self.save()
             cand, good = self.load(BOOT_NAME), self.load(GOOD_NAME)
@@ -249,7 +249,7 @@ class Store:
             self.save()
 
     def adopted(self, digest):
-        """Le NUC a mis cette image sur son SSD : c'est elle que le reseau doit servir, sinon il reviendrait en arriere."""
+        """Le mini PC a mis cette image sur son SSD : c'est elle que le reseau doit servir, sinon il reviendrait en arriere."""
         with self.lock:
             good = self.load(GOOD_NAME)
             if good and good[1] == digest:
@@ -257,7 +257,7 @@ class Store:
             else:
                 image = next((i for i in map(self.load, (PROPOSED_NAME, BOOT_NAME, PREV_NAME)) if i and i[1] == digest), None)
             if not image or check_efi(image[0]):
-                log.error("le NUC a adopte %s, inconnue ici : le reseau sert toujours l'ancienne", digest[:12])
+                log.error("le mini PC a adopte %s, inconnue ici : le reseau sert toujours l'ancienne", digest[:12])
                 return
             if good and good[1] != digest:
                 atomic_write(self.dir / PREV_NAME, good[0])
@@ -267,7 +267,7 @@ class Store:
             self.state["pending"] = None
             self.state["failed"].pop(digest, None)
             self.save()
-            log.info("image %s adoptee par le NUC : servie aussi par le reseau", digest[:12])
+            log.info("image %s adoptee par le mini PC : servie aussi par le reseau", digest[:12])
 
     def health(self, report):
         if isinstance(report.get("adoptee"), str):
@@ -286,7 +286,7 @@ class Store:
                     self._promote(digest)
                 self.state["pending"] = None
             elif digest != self.state["good"]:
-                self._fail(digest, "le NUC signale ok=false")
+                self._fail(digest, "le mini PC signale ok=false")
             self.save()
 
     def _promote(self, digest):
@@ -431,7 +431,7 @@ class Dhcp:
             reply[108:108 + len(bootfile)] = bootfile.encode()
             out += [(66, self.server_ip.encode()), (67, bootfile.encode())]
         out += extra
-        if bootfile and self.on_pxe and req["mac"] == NUC_MAC:
+        if bootfile and self.on_pxe and req["mac"] == MACHINE_MAC:
             self.on_pxe()
         if 97 in opts:
             out.append((97, opts[97]))
@@ -696,7 +696,7 @@ class HttpHandler(http.server.BaseHTTPRequestHandler):
         app = self.server.app
         path = self.path.split("?")[0].lstrip("/")
         if path == "":
-            # Le NUC (pile CMOS morte) regle son horloge sur l'en-tete Date, ajoute par send_response.
+            # Le mini PC (pile CMOS morte) regle son horloge sur l'en-tete Date, ajoute par send_response.
             return self.reply(200, b"beretos\n", "text/plain", head=head)
         if path == "status":
             return self.reply(200, json.dumps(app.store.status()).encode(), head=head)
@@ -794,9 +794,9 @@ class App:
         return cable_address(a.interface_name)
 
     def configure(self, ip):
-        _, nuc_ip, extra_ip, _ = network_for(ip)
-        self.listen, self.nuc_ip = ip, nuc_ip
-        self.leases = {NUC_MAC: nuc_ip}
+        _, machine_ip, extra_ip, _ = network_for(ip)
+        self.listen, self.machine_ip = ip, machine_ip
+        self.leases = {MACHINE_MAC: machine_ip}
         for i, mac in enumerate(self.extra):
             self.leases[mac] = str(ipaddress.IPv4Address(extra_ip) + i)
         self.health_peers = set(self.leases.values()) | {ip}
@@ -811,7 +811,7 @@ class App:
             https = []
             addresses = [(self.listen, a.health_port), (self.listen, a.http_port)]
             if not ipaddress.IPv4Address(self.listen).is_loopback:
-                addresses.append(("127.0.0.1", a.health_port))  # nuc.py, cable branche ou non
+                addresses.append(("127.0.0.1", a.health_port))  # machine.py, cable branche ou non
             for address in addresses:
                 h = HttpServer(address, self)
                 socks.append(h.server_close)
@@ -829,7 +829,7 @@ class App:
                     on_pxe=lambda: self.store.seen("pxe_seen"))
         tftp = self.tftp = Tftp(t, self.store)
         with self.store.lock:
-            self.store.state.update(server_ip=self.listen, nuc_ip=self.nuc_ip)
+            self.store.state.update(server_ip=self.listen, machine_ip=self.machine_ip)
             self.store.save()
         self.ports = {"dhcp": d.getsockname()[1], "tftp": t.getsockname()[1],
                       "health": https[0].server_port, "http": http_port}
@@ -852,7 +852,7 @@ class App:
         self.stop = threading.Event()
 
     def follow_address(self):
-        """L'adresse APIPA peut disparaitre (NUC eteint) ou changer : rouvrir les ports au besoin."""
+        """L'adresse APIPA peut disparaitre (mini PC eteint) ou changer : rouvrir les ports au besoin."""
         if not self.threads:  # reouverture precedente echouee
             self.configure(self.resolve())
             return self.start()
@@ -879,7 +879,7 @@ def build_parser():
     p.add_argument("--data", default=str(DEFAULT_DATA))
     p.add_argument("--health-timeout", type=float, default=150)
     p.add_argument("--allow-mac", action="append", default=[], help="MAC supplementaire (option explicite)")
-    p.add_argument("--dns", default="1.1.1.1,9.9.9.9", help="DNS annonces au NUC (mode 10.77.0.x seulement)")
+    p.add_argument("--dns", default="1.1.1.1,9.9.9.9", help="DNS annonces au mini PC (mode 10.77.0.x seulement)")
     p.add_argument("--dhcp-port", type=int, default=67)
     p.add_argument("--tftp-port", type=int, default=69)
     p.add_argument("--health-port", type=int, default=8077)
@@ -897,7 +897,7 @@ def main():
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, handlers=handlers,
                         format="%(asctime)s %(levelname)s %(message)s")
     waiting, app = False, None
-    while True:  # sans lien (NUC eteint) la carte n'a pas d'adresse utilisable
+    while True:  # sans lien (mini PC eteint) la carte n'a pas d'adresse utilisable
         try:
             app = app or App(args)
             app.configure(app.resolve())

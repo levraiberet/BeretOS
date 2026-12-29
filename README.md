@@ -1,71 +1,97 @@
 # BeretOS
 
-Un système Linux sur mesure pour l'Intel NUC7i7BNH, avec son propre bureau façon Windows 11, écrit en C et dessiné sans carte graphique.
+[Français](README.fr.md)
 
-> Projet personnel et expérimental. Il est réglé pour une seule machine et n'est pas prêt à remplacer un système de tous les jours.
+A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory, few watts, no fan noise. One 70 MB file boots the whole system into RAM, with its own desktop, a Docker-compatible container host and a runner for Windows programs.
 
-## Ce qu'il contient
+> Experimental personal project. Version 0.9 boots in virtual machines emulating Intel and AMD PCs; on real hardware, only 0.8.6 has been used, on one mini PC. Do not replace your daily system with it.
 
-- **Le bureau** (`bureau/`) : un seul programme C qui sert de compositeur Wayland et fournit la barre des tâches, le menu Démarrer, l'explorateur de fichiers, les Paramètres, le Magasin et une quinzaine d'applications.
-- **La passerelle** (`passerelle/`) : lance des programmes Windows (`.exe`, 64 et 32 bits) dans un bac à sable, sans Wine ni fichier de Microsoft.
-- **Le système** (`rootfs/`, `kernel/`) : base Alpine, chargée entièrement en mémoire, avec Podman et la commande `docker`.
-- **Les logiciels** (`atelier/`) : Firefox, éditeurs et outils de développement, lus à la demande depuis le SSD.
-- **Le déploiement** (`deploy/`) : démarrage par le réseau, mises à jour signées, retour automatique à la version précédente si la nouvelle ne démarre pas.
-- **BeretOS.exe** (`appli/`) : affiche et pilote le bureau du NUC depuis un PC Windows, par une liaison chiffrée.
+## What is different
 
-## Mesures
+**Windows programs run as ordinary processes.** The kernel recognises `.exe` files, so `./tool.exe` works from a shell, a script or `find -exec`. There is no Wine, no emulator, no background server and no Microsoft file: the program's machine code runs directly on the CPU, and the Windows functions it calls are implemented in C on top of Linux system calls (`passerelle/`, about 60,000 lines). Each program is confined by namespaces and seccomp, and never runs as root.
 
-Mémoire du bureau, en 1920 × 1080 avec un PC connecté : 34 Mo en 0.8.4, 15 Mo en 0.8.5 ; 19 Mo avec six applications ouvertes (mesures sur le NUC).
+**Containers without a daemon or systemd.** `gardien`, a 26 KB program that sleeps when idle, replaces both: it opens the Docker API on demand, runs health checks, restarts containers after a reboot, and keeps Podman's database in RAM with an atomic copy on disk.
 
-Mémoire de tout le système au repos, telle que le Suivi l'affiche : 600 Mo en 0.8.5, environ 360 Mo en 0.8.6.
+**Built for AI agents.** `beretos-mcp` exposes the system through the [Model Context Protocol](https://modelcontextprotocol.io) over SSH, with no open port. It can be restricted to read-only:
 
-Comparaison sur le même NUC, BeretOS 0.8.2 et Ubuntu Server 26.04 :
+```sh
+claude mcp add beretos -- ssh root@<address> beretos-mcp
+```
 
-| Mesure | BeretOS | Ubuntu |
+`beretos-ia` hosts a local model behind an OpenAI-compatible API and frees its memory when unused:
+
+```sh
+beretos-ia lancer Qwen/Qwen3-0.6B-GGUF:Q8_0
+```
+
+**Its own desktop.** `bureau/` is one C program: Wayland compositor, taskbar, start menu, file manager, settings, store and about fifteen applications, drawn without a GPU.
+
+**You pay only for what you enable.** `beretos-options` lists every setting. A disabled option leaves no process running and no module loaded.
+
+```sh
+beretos-options                  # list
+beretos-options profil minimal   # or: serveur, ia, bureau
+beretos-options exe non          # one setting
+```
+
+## Measurements
+
+Measured on a 2017 mini PC (Core i7-7567U, 16 GB, SATA SSD). They will differ on yours.
+
+| | Before | With 0.9 changes |
 |---|---|---|
-| Changements de contexte par seconde | 680 000 | 396 000 |
-| Créations de processus par seconde | 7 490 | 5 130 |
-| hackbench (plus bas = mieux) | 6,9 s | 8,45 s |
-| Compilation (plus bas = mieux) | 15,9 s | 15,8 s |
-| Lancement d'un conteneur (plus bas = mieux) | 0,23 s | 0,17 s |
-| Consommation au repos (plus bas = mieux) | 1,0 à 1,4 W | 0,34 W |
+| `podman run` of a small container, no network | 224 ms | 68 ms |
+| Windows event round trip, 32 other threads asleep | 62 µs, and could hang | 6 to 7 µs |
+| Local model Qwen3 0.6B Q8, writing | | 23 tokens/s (CPU), 17 (GPU) |
 
-BeretOS n'a été mesuré que sur un passage. Ubuntu reste devant pour les conteneurs et la consommation au repos.
+Ubuntu Server 26.04 on the same machine starts that container in 171 ms. The 0.9 figures come from its components installed on a running 0.8.6, not yet from a full 0.9 system.
 
-## Programmes Windows
+With the `serveur` profile, `free` reports 56 MB in use in a virtual machine with two containers running, not counting the system image itself, which also stays in RAM.
 
-Essayés avec succès : 7-Zip, PuTTY, SQLite, ripgrep, jq, curl, et les installateurs NSIS et Inno Setup.
+Other results from 0.8.2 against that Ubuntu, one run each: 680,000 context switches per second against 396,000; compilation at the same speed; idle power worse, 1.0 to 1.4 W for the CPU against 0.34 W. Idle memory of the full system in 0.8.6, desktop included: about 360 MB.
 
-Non pris en charge : WPF, WinForms de .NET 5 et suivants, Direct3D 12, la 3D en 32 bits, les pilotes et les anti-triches. Beaucoup d'autres programmes demanderont des fonctions qui manquent encore.
+## Try it
 
-Le détail de chaque essai est dans [passerelle/COMPATIBILITE.md](passerelle/COMPATIBILITE.md).
+There is no ready-made image yet: you build it. On x86-64 Linux with user namespaces, `gcc`, `make`, `flex`, `bison`, `bc`, `cpio`, `zstd`, `squashfs-tools`, `gpg`, `python3`, the `libelf` and `openssl` headers, and the `linux-firmware` files. No root needed. So far the build has only run on one Ubuntu machine: please report what is missing on yours.
 
-## Construire
+```sh
+KWORK=/dev/shm/kernel deploy/construire.sh 0.9.0   # about 10 min on 24 cores
+deploy/essai-pc.sh ~/beretos/out-pc/beretos.efi    # boots it twice in QEMU, slow emulation
+```
 
-Il faut une machine Linux x86-64 avec `bash`, `gcc`, `zstd`, `cpio` et les espaces de noms utilisateur activés. Aucun droit administrateur n'est nécessaire.
+To boot a PC from it, with Secure Boot disabled:
 
-1. Copiez **votre** clé publique SSH dans `rootfs/authorized_keys`. C'est la seule qui pourra se connecter à la machine.
-2. Construisez le noyau : `kernel/build.sh`.
-3. Placez `atelier`, `bureau`, `passerelle`, `rootfs` et `deploy` dans `~/beretos/src-0.2.tgz`, puis lancez `deploy/construire.sh <version>`. L'image sort dans `~/beretos/out02/beretos.efi`.
-4. Essayez-la dans une machine virtuelle : `deploy/essai-vm.sh ~/beretos/out02/rootfs.cpio.zst`.
+1. Format a USB stick as FAT32 with the label `BERETOS_USB`.
+2. Copy `beretos.efi` to `EFI/BOOT/BOOTX64.EFI`.
+3. Put your public SSH key in a file named `authorized_keys` at the root of the stick.
 
-Ces scripts viennent de la machine de l'auteur. Ils n'ont pas encore été essayés sur une installation neuve.
+Nothing is written to your disks. To keep data between reboots, `beretos-disk init <disk> --yes` prepares a disk and **erases it**.
 
-## Installer sur le NUC
+## Hardware
 
-Le PC sert l'image par un câble Ethernet direct.
+- **CPU:** any x86-64-v2 processor, so roughly 2009 and later. Microcode for common mini PC processors is included.
+- **Ethernet:** Intel, Realtek, Broadcom, Aquantia, Atheros, Mellanox, USB adapters. **Wi-Fi:** Intel 8260 and 8265 only.
+- **Display:** Intel graphics natively; AMD and NVIDIA through the firmware's framebuffer, at its resolution.
+- Drivers other than those used by the test machines are enabled but have not been tried.
 
-1. Écrivez l'adresse MAC du NUC dans `deploy/data/mac`. Le serveur ne répond à aucune autre machine.
-2. Placez la clé privée SSH dans `keys/beretos_ed25519`. Ce dossier est exclu de Git.
-3. Lancez `python deploy/pxe_server.py`, puis `python deploy/nuc.py push --file beretos.efi --wait`.
+## Windows programs: what works
 
-## Sécurité
+Tried successfully: 7-Zip, PuTTY, SQLite, ripgrep, jq, curl, and NSIS and Inno Setup installers, in 32 and 64 bits. Not supported: WPF, WinForms on .NET 5 and later, Direct3D 12, 32-bit 3D, drivers and anti-cheat software. Many other programs need functions that are still missing. Every test is recorded in [COMPATIBILITE.md](passerelle/COMPATIBILITE.md) (in French).
 
-- SSH n'accepte que les clés, jamais les mots de passe.
-- L'écran branché sur la machine ouvre un terminal administrateur sans mot de passe : qui a accès à la machine a accès à tout.
-- L'image est réglée pour garder l'ancien microcode du BIOS (`dis_ucode_ldr`) et couper le turbo, car ce NUC se fige sinon. **Sur une autre machine, retirez cette option** dans `deploy/make_efi.sh` : elle prive le processeur de correctifs de sécurité.
-- Les programmes Windows tournent sans droits, mais leur accès au réseau n'est pas filtré.
+## Security
+
+- SSH accepts keys only. The general image contains none.
+- **The local screen opens a root terminal without a password**: physical access is full access.
+- An AI connected with `beretos-mcp` has root rights unless you restrict it: `beretos-options ia lecture`, or a forced command on its SSH key. The option is a guard rail, not a barrier, for whoever has an unrestricted key.
+- Windows programs have no privileges, but their network access is not filtered.
+- After a power cut, a container created in the last three seconds may be forgotten. Volumes are not affected.
+
+## Source tree
+
+`kernel/` configuration · `rootfs/` base system (Alpine) · `bureau/` desktop · `passerelle/` Windows runner · `conteneurs/` gardien · `ia/` MCP server · `atelier/` on-demand software · `deploy/` build, network boot, signed updates · `appli/` remote desktop client for Windows · `tests/`
+
+Code comments and most messages are in French.
 
 ## Licence
 
-[GPL-3.0](LICENSE). Les icônes viennent en partie du thème Papirus (GPL-3.0) ; les polices Selawik et Fluent ont leurs propres licences dans `bureau/polices/`. Les marques et logos cités restent la propriété de leurs détenteurs. Ce projet n'est lié ni à Microsoft, ni à Intel.
+[GPL-3.0](LICENSE). Some icons come from the Papirus theme (GPL-3.0); the Selawik and Fluent fonts have their own licences in `bureau/polices/`. Trademarks belong to their owners. This project is not affiliated with Microsoft or Intel.

@@ -7,7 +7,7 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 T=${HOME:?}/beretos/rootfs/test
 IP=169.254.77.2
-# UEFI (comme le NUC) : SeaBIOS de QEMU 6.2 reste bloque au redemarrage a chaud.
+# UEFI (comme le mini PC) : SeaBIOS de QEMU 6.2 reste bloque au redemarrage a chaud.
 OVMF=${OVMF:-$HOME/beretos/tools/usr/share/ovmf/OVMF.fd}
 PASS=0 FAIL=0 NETPID=
 
@@ -97,7 +97,7 @@ t "docker run (alias)" '^ok$' v 'docker run --rm alpine echo ok'
 t "port publie : demarrage du conteneur" '^[0-9a-f]{64}' run_web
 sleep 5
 t "port publie : depuis le PC en 169.254" 'bonjour' curl -sS -m 30 "http://$IP:8080/"
-t "port publie : depuis le NUC" 'bonjour' v 'wget -q -T 30 -O - http://127.0.0.1:8080/'
+t "port publie : depuis le mini PC" 'bonjour' v 'wget -q -T 30 -O - http://127.0.0.1:8080/'
 t "conteneur vers le serveur du PC" 'rc=0' v 'podman run --rm alpine wget -q -T 20 -O /dev/null http://169.254.59.240:8077/; echo rc=$?'
 t "limite memoire lue dans le cgroup" '^67108864$' v 'podman run --rm --memory 64m alpine cat /sys/fs/cgroup/memory.max'
 t "limite memoire appliquee (OOM)" 'rc=137' v 'podman run --rm --memory 64m --memory-swap 64m alpine tail /dev/zero >/dev/null 2>&1; echo rc=$?'

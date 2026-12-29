@@ -12,7 +12,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import nuc  # noqa: E402
+import machine  # noqa: E402
 import pxe_server as srv  # noqa: E402
 
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -166,9 +166,9 @@ class Server(unittest.TestCase):
             srv.parse_cable("802.3|0|", "c")
 
     def test_dhcp_link_local_no_gateway_no_dns(self):
-        leases = {srv.NUC_MAC: "169.254.77.2"}
+        leases = {srv.MACHINE_MAC: "169.254.77.2"}
         dhcp = srv.Dhcp("169.254.59.240", leases, ["1.1.1.1"], 8078)
-        reply, _ = dhcp.handle(dhcp_packet(srv.NUC_MAC, 1))
+        reply, _ = dhcp.handle(dhcp_packet(srv.MACHINE_MAC, 1))
         o = options(reply)
         self.assertEqual(reply[16:20], socket.inet_aton("169.254.77.2"))
         self.assertEqual(reply[20:24], socket.inet_aton("169.254.59.240"))
@@ -176,7 +176,7 @@ class Server(unittest.TestCase):
         self.assertEqual(o[54], socket.inet_aton("169.254.59.240"))
         self.assertNotIn(3, o)
         self.assertNotIn(6, o)
-        routed = options(srv.Dhcp("10.77.0.1", leases, ["1.1.1.1"], 8078).handle(dhcp_packet(srv.NUC_MAC, 1))[0])
+        routed = options(srv.Dhcp("10.77.0.1", leases, ["1.1.1.1"], 8078).handle(dhcp_packet(srv.MACHINE_MAC, 1))[0])
         self.assertIn(3, routed)
         self.assertIn(6, routed)
 
@@ -187,7 +187,7 @@ class Server(unittest.TestCase):
         self.assertEqual(caught.exception.code, 415)
 
     def test_dhcp_offer_ack_nak(self):
-        offer = self.dhcp(srv.NUC_MAC, 1, extra=[(97, b"\0" * 17)])
+        offer = self.dhcp(srv.MACHINE_MAC, 1, extra=[(97, b"\0" * 17)])
         o = options(offer)
         self.assertEqual(o[53], b"\x02")
         self.assertEqual(offer[16:20], socket.inet_aton("10.77.0.2"))
@@ -195,25 +195,25 @@ class Server(unittest.TestCase):
         self.assertEqual(offer[108:119], b"beretos.efi")
         self.assertIn(97, o)
         self.assertNotIn(60, o)
-        ack = self.dhcp(srv.NUC_MAC, 3, arch=9, extra=[(50, socket.inet_aton("10.77.0.2"))])
+        ack = self.dhcp(srv.MACHINE_MAC, 3, arch=9, extra=[(50, socket.inet_aton("10.77.0.2"))])
         self.assertEqual(options(ack)[53], b"\x05")
-        nak = self.dhcp(srv.NUC_MAC, 3, extra=[(50, socket.inet_aton("192.168.1.50"))])
+        nak = self.dhcp(srv.MACHINE_MAC, 3, extra=[(50, socket.inet_aton("192.168.1.50"))])
         self.assertEqual(options(nak)[53], b"\x06")
 
     def test_dhcp_http_boot_and_linux_client(self):
-        o = options(self.dhcp(srv.NUC_MAC, 1, arch=16, vendor=b"HTTPClient:Arch:00016"))
+        o = options(self.dhcp(srv.MACHINE_MAC, 1, arch=16, vendor=b"HTTPClient:Arch:00016"))
         self.assertEqual(o[60], b"HTTPClient")
         self.assertEqual(o[67], f"http://127.0.0.1:{self.app.ports['http']}/beretos.efi".encode())
-        linux = options(self.dhcp(srv.NUC_MAC, 1, arch=None, vendor=b"udhcpc 1.36"))
+        linux = options(self.dhcp(srv.MACHINE_MAC, 1, arch=None, vendor=b"udhcpc 1.36"))
         self.assertNotIn(67, linux)
         self.assertEqual(linux[3], socket.inet_aton("127.0.0.1"))
-        bios = options(self.dhcp(srv.NUC_MAC, 1, arch=0, vendor=b"PXEClient:Arch:00000"))
+        bios = options(self.dhcp(srv.MACHINE_MAC, 1, arch=0, vendor=b"PXEClient:Arch:00000"))
         self.assertNotIn(67, bios)
 
     def test_dhcp_silent_for_others(self):
         self.assertIsNone(self.dhcp("00:11:22:33:44:55", 1))
         other_server = [(54, socket.inet_aton("192.168.1.1"))]
-        self.assertIsNone(self.dhcp(srv.NUC_MAC, 3, extra=other_server))
+        self.assertIsNone(self.dhcp(srv.MACHINE_MAC, 3, extra=other_server))
 
     def test_get_root_gives_utc_date(self):
         for method in ("GET", "HEAD"):
@@ -225,12 +225,12 @@ class Server(unittest.TestCase):
 
     def test_diagnosis(self):
         def diag(since=0):
-            return nuc.diagnose(self.app.store.status(), since)
+            return machine.diagnose(self.app.store.status(), since)
 
         self.assertTrue(diag().startswith("AUCUNE DEMANDE PXE"), diag())
-        self.dhcp(srv.NUC_MAC, 1, arch=None, vendor=b"udhcpc")
+        self.dhcp(srv.MACHINE_MAC, 1, arch=None, vendor=b"udhcpc")
         self.assertTrue(diag().startswith("AUCUNE DEMANDE PXE"), "un DHCP Linux n'est pas du PXE")
-        self.dhcp(srv.NUC_MAC, 1)
+        self.dhcp(srv.MACHINE_MAC, 1)
         self.assertTrue(diag().startswith("DEMANDE PXE RECUE"), diag())
         self.put(srv.BOOT_NAME, fake_efi(b"d"))
         self.tftp()
@@ -262,7 +262,7 @@ class Server(unittest.TestCase):
             self.assertEqual(calls, [], "adresse presente : ne rien faire")
             srv.socket.gethostbyname_ex = lambda host: (host, [], [])
             self.app.follow_address()
-            self.assertEqual((calls, self.app.nuc_ip), (["169.254.1.1"], "169.254.77.2"))
+            self.assertEqual((calls, self.app.machine_ip), (["169.254.1.1"], "169.254.77.2"))
         finally:
             srv.cable_address, srv.socket.gethostbyname_ex, self.app.start, self.app.close, self.app.args.listen = real
 
@@ -291,7 +291,7 @@ class Server(unittest.TestCase):
     def test_tftp_refuses_unknown_and_traversal(self):
         (self.data / "state.json").write_text("{}")
         self.assertEqual(self.tftp("state.json")[0], None)
-        self.assertEqual(self.tftp("../nuc.py")[0], None)
+        self.assertEqual(self.tftp("../machine.py")[0], None)
 
     def test_http_boot_counts_and_head_does_not(self):
         blob = fake_efi(b"h")
@@ -387,26 +387,26 @@ class Server(unittest.TestCase):
             s.health({"adoptee": srv.sha256(new)})
             self.assertEqual(s.choose()[::2], (new, "good"))
             self.assertEqual(srv.Store(d).choose()[0], new)
-            s.health({"adoptee": srv.sha256(old)})  # retour arriere sur le NUC
+            s.health({"adoptee": srv.sha256(old)})  # retour arriere sur le mini PC
             self.assertEqual(s.choose()[0], old)
             self.assertEqual(s.load(srv.PREV_NAME)[0], new)
 
-    def test_nuc_push_checks_hash(self):
+    def test_machine_push_checks_hash(self):
         v1 = self.confirm_v1()
         source = self.data / "new.efi"
         source.write_bytes(fake_efi(b"v2"))
-        old = nuc.DATA, nuc.SERVER, nuc.HEALTH_PORT
-        nuc.DATA, nuc.SERVER, nuc.HEALTH_PORT = self.data, "127.0.0.1", self.app.ports["health"]
+        old = machine.DATA, machine.SERVER, machine.HEALTH_PORT
+        machine.DATA, machine.SERVER, machine.HEALTH_PORT = self.data, "127.0.0.1", self.app.ports["health"]
         try:
             with self.assertRaises(SystemExit):
-                nuc.main(["push", "--file", str(source), "--sha256", "0" * 64, "--no-reboot"])
+                machine.main(["push", "--file", str(source), "--sha256", "0" * 64, "--no-reboot"])
             self.assertEqual((self.data / srv.BOOT_NAME).read_bytes(), v1)
             digest = srv.sha256(source.read_bytes())
-            self.assertEqual(nuc.main(["push", "--file", str(source), "--sha256", digest, "--no-reboot"]), 0)
+            self.assertEqual(machine.main(["push", "--file", str(source), "--sha256", digest, "--no-reboot"]), 0)
             self.assertEqual((self.data / srv.BOOT_NAME).read_bytes(), source.read_bytes())
-            self.assertEqual(nuc.main(["status"]), 0)
+            self.assertEqual(machine.main(["status"]), 0)
         finally:
-            nuc.DATA, nuc.SERVER, nuc.HEALTH_PORT = old
+            machine.DATA, machine.SERVER, machine.HEALTH_PORT = old
 
 
 if __name__ == "__main__":

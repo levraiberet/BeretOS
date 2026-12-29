@@ -1,0 +1,67 @@
+#!/bin/sh
+# beretos-ia : heberge un modele de langage sur BeretOS (llama.cpp dans un conteneur, API compatible OpenAI).
+# Rien n'est installe ni lance tant qu'on ne s'en sert pas. Modeles gardes dans /data/ia/modeles.
+D=/data/ia C=beretos-ia P=${BERETOS_IA_PORT:-8080}
+I=${BERETOS_IA_IMAGE:-ghcr.io/ggml-org/llama.cpp}
+usage() {
+	cat >&2 <<U
+usage : beretos-ia lancer <depot Hugging Face[:quantification] | fichier.gguf> [--gpu] [--reseau] [--contexte N] [--repos S]
+        beretos-ia etat | arreter | journal | banc | cle
+--gpu    : puce graphique Intel par Vulkan (a comparer avec « banc », le processeur est parfois plus rapide)
+--reseau : joignable depuis les autres machines, avec une cle obligatoire ; sinon depuis BeretOS et ses tunnels SSH seulement
+--repos  : secondes sans demande avant de liberer la memoire du modele (600) ; il revient a la demande suivante
+U
+	exit 2
+}
+die() { echo "beretos-ia : $*" >&2; exit 1; }
+coeurs() { # coeurs physiques : au-dela, les fils se genent pour ce calcul
+	sort -u /sys/devices/system/cpu/cpu[0-9]*/topology/core_cpus_list 2>/dev/null | wc -l
+}
+demander() { # demander chemin [corps]
+	set -- "$1" "${2:-}"
+	wget -q -O - ${2:+--header 'Content-Type: application/json' --post-data "$2"} \
+		--header "Authorization: Bearer $(cat $D/cle 2>/dev/null)" "http://127.0.0.1:$P$1"
+}
+case ${1:-} in
+lancer)
+	shift; [ $# -gt 0 ] || usage
+	m=$1 image=$I:server ou=127.0.0.1 ctx=4096 gpu= repos=600; shift
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--gpu) [ -e /dev/dri/renderD128 ] || die "pas de puce graphique utilisable"; image=$I:server-vulkan; gpu="--device /dev/dri/renderD128";;
+		--reseau) ou=0.0.0.0;;
+		--contexte) shift; case ${1:-} in '' | *[!0-9]*) usage;; esac; ctx=$1;;
+		--repos) shift; case ${1:-} in '' | *[!0-9]*) usage;; esac; repos=$1;;
+		*) usage;;
+		esac
+		shift
+	done
+	mountpoint -q /data || die "il faut un disque BERETOS_DATA (beretos-disk) pour garder les modeles"
+	mkdir -p $D/modeles; chmod 700 $D
+	[ -s $D/cle ] || (umask 077; head -c 24 /dev/urandom | base64 | tr '+/' '-_' > $D/cle)
+	case $m in
+	*.gguf) f=$(readlink -f "$m"); [ -f "$f" ] || die "fichier introuvable : $m"; set -- -m /modele.gguf; v="-v $f:/modele.gguf:ro";;
+	*/*) case $m in *[!A-Za-z0-9_./:-]* | -*) usage;; esac; set -- -hf "$m"; v=;;
+	*) usage;;
+	esac
+	(umask 077; echo "LLAMA_API_KEY=$(cat $D/cle)" > /run/beretos/ia.env)
+	# shellcheck disable=SC2086
+	podman run -d --name $C --replace --restart unless-stopped -p $ou:$P:8080 --env-file /run/beretos/ia.env \
+		--read-only --tmpfs /tmp --cap-drop all --security-opt no-new-privileges --health-cmd "curl -fs http://127.0.0.1:8080/health" --health-start-period 30m \
+		-e LLAMA_CACHE=/modeles -v $D/modeles:/modeles $v $gpu "$image" \
+		"$@" --host 0.0.0.0 --port 8080 -t "$(coeurs)" -c "$ctx" -np 1 --cache-ram 512 --sleep-idle-seconds "$repos" ${gpu:+-ngl 99} > /dev/null || exit 1
+	echo "Demarre. Le premier lancement telecharge le modele : beretos-ia journal"
+	echo "API : http://$([ $ou = 0.0.0.0 ] && ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p' || echo 127.0.0.1):$P/v1 (cle : beretos-ia cle)";;
+arreter) podman rm -f -t 10 $C;;
+journal) podman logs --tail 40 $C;;
+cle) cat $D/cle;;
+etat)
+	s=$(podman inspect $C --format '{{.State.Status}}' 2>/dev/null) || { echo "aucun modele lance"; exit 0; }
+	[ "$s" = running ] && { demander /health > /dev/null 2>&1 && echo "pret" || echo "en preparation"; } || echo "$s"
+	podman stats --no-stream --format 'CPU {{.CPUPerc}}, memoire {{.MemUsage}}' $C
+	du -sh $D/modeles 2>/dev/null | awk '{print "modeles sur le disque : " $1}';;
+banc) # vitesse mesuree par llama.cpp lui-meme sur une vraie demande
+	demander /completion '{"prompt":"Explique en detail ce qu est un systeme d exploitation, son noyau et ses pilotes.","n_predict":96,"temperature":0,"cache_prompt":false}' |
+		grep -oE '"(prompt|predicted)_per_second":[0-9.]+' | sed 's/"prompt_per_second":/lecture (jetons par seconde) : /; s/"predicted_per_second":/ecriture (jetons par seconde) : /' | grep . || die "le modele n'est pas pret";;
+*) usage;;
+esac

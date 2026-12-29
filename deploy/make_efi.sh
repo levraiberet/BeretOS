@@ -21,8 +21,11 @@ MODE=${MODE:-builtin}
 KERNEL=${KERNEL:-$BASE/out/bzImage}
 KERNEL_BUILD=${KERNEL_BUILD:-$BASE/kernel/build.sh}
 STUB=${STUB:-/usr/lib/systemd/boot/efi/linuxx64.efi.stub}
-# /dev/console = le dernier console= : l'ecran du NUC (il n'a pas de port serie en facade).
-CMDLINE=${CMDLINE:-console=ttyS0,115200 console=tty0 panic=10 quiet driver_async_probe=i915,e1000e dis_ucode_ldr} # microcode 0xf6 + BIOS 0062 : le NUC se fige ; a remettre si un BIOS plus recent le supporte
+# /dev/console = le dernier console= : l'ecran du mini PC (il n'a pas de port serie en facade).
+# SANS_MICROCODE=1 : garde le microcode du BIOS, pour une carte que le nouveau fige (Kaby Lake, 0xf6). A eviter ailleurs :
+# le processeur perd ses correctifs de securite.
+[ "${SANS_MICROCODE:-}" = 1 ] && MICROCODE=' dis_ucode_ldr' || MICROCODE=
+CMDLINE=${CMDLINE:-console=ttyS0,115200 console=tty0 panic=10 quiet driver_async_probe=i915,e1000e$MICROCODE}
 
 die() { echo "make_efi: $*" >&2; exit 1; }
 [ -f "$ROOTFS" ] || die "initramfs absent : $ROOTFS"

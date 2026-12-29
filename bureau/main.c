@@ -217,7 +217,7 @@ int main(int argc, char **argv) {
 		else if (touched) {
 			last_input = t;
 			if (dark) { asleep = dark = false; plat_power(true); wm_damage_all(); next = t; }
-		} else if (far) last_input = t; // depuis le PC : l'ecran du NUC reste eteint s'il l'etait
+		} else if (far) last_input = t; // depuis le PC : l'ecran du mini PC reste eteint s'il l'etait
 		else if (!dark && sleep_min && t - last_input > sleep_min * 60.0) { dark = true; plat_power(false); }
 		if (dark && asleep == distant_on()) { asleep = !asleep; if (!asleep) { wm_damage_all(); next = t; } }
 		if (!asleep && t >= next) {
