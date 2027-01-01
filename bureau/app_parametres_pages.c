@@ -2,6 +2,7 @@
 #include "app_parametres.h"
 #include "gel.h"
 #include "son.h"
+#include <glob.h>
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -151,12 +152,21 @@ static bool running(const char *comm) {
 }
 static void read_keys(void) { // cles autorisees a ouvrir une session a distance
 	static char b[8192];
+	char now_[16];
+	time_t t = time(NULL);
+	strftime(now_, sizeof now_, "%Y%m%d%H%M", gmtime(&t));
 	nkeys_ = 0;
-	read_file("/etc/ssh/authorized_keys", b, sizeof b);
-	for (char *l = strtok(b, "\n"); l && nkeys_ < 8; l = strtok(NULL, "\n")) {
-		char type[32], who[64] = "";
-		if (sscanf(l, "%31s %*s %63[^\n]", type, who) < 1 || type[0] == '#') continue;
-		snprintf(keys_[nkeys_++], sizeof *keys_, "%s|%s", who[0] ? who : "Clé sans nom", type);
+	for (int f = 0; f < 2; f++) { // celles de l'image, puis celles de beretos-acces, avec leur role et leur fin
+		read_file(f ? "/data/beretos/authorized_keys" : "/etc/ssh/authorized_keys", b, sizeof b);
+		for (char *l = strtok(b, "\n"); l && nkeys_ < 8; l = strtok(NULL, "\n")) {
+			char type[32], who[64] = "", role[40] = "admin", *k = strstr(l, "ssh-"), *e = strstr(l, "expiry-time=\""), *m = strstr(l, " beretos:");
+			if (l[0] == '#' || !k || sscanf(k, "%31s %*s %63[^\n]", type, who) < 1) continue;
+			if (e && strncmp(e + 13, now_, 12) <= 0) continue; // termine : sshd le refuse deja
+			if (m) sscanf(m, " beretos:%63[^:]:%39s", who, role);
+			else if (k != l) snprintf(role, sizeof role, "limité à la main");
+			if (e) snprintf(keys_[nkeys_++], sizeof *keys_, "%s|%s, jusqu'au %.2s/%.2s à %.2s:%.2s UTC", who, role, e + 19, e + 17, e + 21, e + 23);
+			else snprintf(keys_[nkeys_++], sizeof *keys_, "%s|%s", who[0] ? who : "Clé sans nom", role);
+		}
 	}
 }
 static void read_hw(void) {
@@ -228,6 +238,21 @@ void pages_tick(int pg) {
 	if (pg == PG_APPAREILS || pg == PG_ECRAN) read_devices();
 	if (pg == PG_INSTALLEES) applis_tick();
 }
+// Voyant de la machine (beretos-led) : la carte n'apparait que s'il existe
+static const char *const voyant_noms[] = {"Éteint", "Blanc", "Bleu", "Vert", "Jamais"}, *const voyant_vals[] = {"auto", "blanc", "bleu", "vert", "non"};
+static int voyant = -2; // -2 : pas de voyant ; -1 : autre couleur, choisie en ligne de commande
+static void voyant_lire(void) {
+	glob_t g;
+	voyant = -2;
+	if (!glob("/sys/bus/wmi/drivers/beretos_led/*/ring", 0, NULL, &g)) {
+		char s[2048] = "\n", v[16] = "auto", *q;
+		read_file("/data/beretos/options", s + 1, sizeof s - 1);
+		if ((q = strstr(s, "\nled="))) sscanf(q + 5, "%15s", v);
+		voyant = -1;
+		for (int i = 0; i < 5; i++) if (!strcmp(v, voyant_vals[i])) voyant = i;
+	}
+	globfree(&g);
+}
 void pages_enter(int pg) {
 	pages_tick(pg);
 	if (pg == PG_STOCKAGE) { ndisks = 0; disk("Disque de données", "/data"); disk("Second disque", "/mnt/bulk"); disk("Système (en mémoire)", "/"); disk("Conteneurs", "/var/lib/containers"); }
@@ -235,6 +260,7 @@ void pages_enter(int pg) {
 	if (pg == PG_COMPTES) { read_keys(); snprintf(nom, sizeof nom, "%s", compte); }
 	if (pg == PG_SECU) { read_keys(); ssh_on = running("sshd"); }
 	if (pg == PG_APROPOS) read_hw();
+	if (pg == PG_ALIM) voyant_lire();
 	if (pg == PG_SON) sound_scan();
 	if (pg == PG_MAJ || pg == PG_SYSTEME) maj_scan();
 }
@@ -367,6 +393,12 @@ void pages_draw(Page *p, int pg) {
 		if (p->wd > 560) p_segment(r, modes, 3, power_mode, ZP_MODE);
 		else { r = p_card(p, -1, "", NULL, 0, 0, 0); p_segment(r, modes, 3, power_mode, ZP_MODE); }
 		go_card(p, I_MOON, "Écran et veille", delay_text(), PG_ECRAN);
+		if (voyant > -2) {
+			p_title(p, "Voyant de la machine");
+			r = p_card(p, I_INFO, "Quand tout va bien", voyant == 4 ? "Reste éteint, même en cas de problème" : "Jaune à surveiller, rouge en cas de problème", 0, 0, 0);
+			if (p->wd <= 620) r = p_card(p, -1, "", NULL, 0, 0, 0);
+			p_segment(r, voyant_noms, 5, voyant, ZP_VOYANT);
+		}
 		p_title(p, "Marche et arrêt");
 		r = p_card(p, I_POWER, "Alimentation de la machine", "Les conteneurs sont arrêtés proprement", 0, 0, 0);
 		{ int off = p_button(r, 0, "Arrêter", B_NORMAL, true, ZP_OFF_, 0); p_button(r, off, "Redémarrer", B_NORMAL, true, ZP_REBOOT, 0); }
@@ -560,6 +592,7 @@ void pages_action(Win *w, int id, int arg) {
 	if (id == ZP_PAUSE) gel_on = !gel_on;
 	if (id == ZP_THEME || id == ZP_KBD || id == ZP_MODE || id == ZP_VEILLE || id == ZP_PAUSE) { config_save(); wm_damage_all(); }
 	if (id == ZP_ETEINDRE) want_nap = true;
+	if (id == ZP_VOYANT) { voyant = arg; job_run((const char *const[]){"beretos-options", "led", voyant_vals[arg], NULL}, NULL, 0); wm_damage_all(); }
 	if (id == ZP_MUTE) sound_set(sound_volume, !sound_mute);
 	if (id == ZP_OUT) sound_next();
 	if (id == ZP_DOSSIER) { fichiers_dir("/data/Téléchargements"); }

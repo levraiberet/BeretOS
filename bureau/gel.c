@@ -1,6 +1,6 @@
 // Une application dont toutes les fenetres sont reduites ou cachees depuis 30 s est figee (cgroup.freeze) : elle reste
 // en memoire, ne consomme plus rien et se reveille en quelques millisecondes. Au moindre doute on ne fige pas : son,
-// processeur, ecritures sur disque, reseau, presse-papiers, glisser-deposer.
+// processeur, ecritures sur disque, reseau, presse-papiers, glisser-deposer, terminal ouvert, Claude en marche.
 #include "wm_int.h"
 #include "gel.h"
 #include <arpa/inet.h>
@@ -200,6 +200,17 @@ static uint64_t tcp_bytes(const uint32_t *ino, int n) {
 	close(fd);
 	return sum;
 }
+// Un terminal ou un agent (Claude) : calme ne veut pas dire fini, on ne fige jamais.
+static bool holds(int pid) {
+	char p[64], s[1024];
+	snprintf(p, sizeof p, "/proc/%d/stat", pid);
+	if (!read_file(p, s, sizeof s)) return false;
+	char *o = strchr(s, '('), *c = strrchr(s, ')');
+	int tty = 0;
+	if (!o || !c || sscanf(c + 1, " %*c %*d %*d %*d %d", &tty) != 1) return false;
+	int major = tty >> 8 & 0xfff;
+	return (major >= 136 && major <= 143) || !strncmp(o + 1, "claude", 6);
+}
 // Processeur, ecritures et reseau du groupe depuis la derniere mesure.
 static bool busy(struct G *a, double t) {
 	char p[256], s[4096];
@@ -208,6 +219,7 @@ static bool busy(struct G *a, double t) {
 	uint64_t cpu = field(s, "usage_usec "), wr = 0;
 	static uint32_t ino[MAXS];
 	int nino = 0;
+	bool hold = false;
 	path(p, sizeof p, a->name, "cgroup.procs");
 	static char procs[8192];
 	read_file(p, procs, sizeof procs);
@@ -215,6 +227,7 @@ static bool busy(struct G *a, double t) {
 		int pid = strtol(l, &l, 10);
 		if (*l) l++;
 		if (pid <= 0) continue;
+		hold |= holds(pid);
 		snprintf(p, sizeof p, "/proc/%d/io", pid);
 		read_file(p, s, sizeof s);
 		wr += field(s, "\nwrite_bytes: ");
@@ -230,7 +243,7 @@ static bool busy(struct G *a, double t) {
 	uint64_t net = tcp_bytes(ino, nino);
 	double dt = a->known ? t - a->seen : 0;
 	// Seuils par seconde. Firefox au repos : 1,5 % d'un coeur.
-	bool b = dt <= 0 || (cpu - a->cpu) / dt > 80000 /* 8 % d'un coeur */ || (wr > a->wr && (wr - a->wr) / dt > 128 << 10) || (net > a->net && (net - a->net) / dt > 16 << 10);
+	bool b = hold || dt <= 0 || (cpu - a->cpu) / dt > 80000 /* 8 % d'un coeur */ || (wr > a->wr && (wr - a->wr) / dt > 128 << 10) || (net > a->net && (net - a->net) / dt > 16 << 10);
 	a->cpu = cpu; a->wr = wr; a->net = net; a->seen = t; a->known = true;
 	return b;
 }

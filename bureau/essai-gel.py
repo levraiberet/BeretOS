@@ -84,6 +84,15 @@ for m, quoi in (("calcule", "processeur occupe"), ("ecrit", "ecritures sur disqu
     check(f"{quoi} : pas figee", len(groupes()) == 1 and not figee())
     for g in groupes(): open(f"{cg}/{g}/cgroup.kill", "w").write("1") if os.path.exists(f"{cg}/{g}/cgroup.kill") else [os.kill(int(x), 9) for x in lire(g, "cgroup.procs").split()]
     attendre(lambda: not groupes(), 5)
+# travail laisse en route, meme calme : un terminal, puis un processus nomme claude
+import shutil
+shutil.copy("/essai/essai-wl", "/essai/claude")
+for quoi, debut in (("terminal ouvert", "python3 -c 'import pty; pty.spawn([\"sleep\", \"60\"])' < /dev/null > /dev/null 2>&1 &"), ("claude en marche", "")):
+    open("/essai/atelier", "w").write(f"#!/bin/sh\n{debut}\nexec /essai/{'essai-wl' if debut else 'claude'} fixe\n"); os.chmod("/essai/atelier", 0o755)
+    cmd("ouvre firefox", 1.5); reduire(); time.sleep(4)
+    check(f"{quoi} : pas figee", len(groupes()) == 1 and not figee(), str(groupes()))
+    for g in groupes(): [os.kill(int(x), 9) for x in lire(g, "cgroup.procs").split()]
+    attendre(lambda: not groupes(), 5)
 # relance d'une instance figee : reveillee avant
 lance(""); reduire(); attendre(figee, 6)
 # arret propre du bureau : tout est degele

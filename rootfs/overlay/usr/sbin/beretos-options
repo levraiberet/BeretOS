@@ -15,6 +15,12 @@ base|memoire disque|memoire|base de Podman : memoire = lancements plus rapides, 
 ia|oui lecture non|oui|acces d'une IA par beretos-mcp : complet, lecture seule, aucun
 gov|powersave performance|powersave|processeur : economie et silence, ou frequence maximale
 veille|non MINUTES|non|mise en veille apres ce temps sans activite (bureau coupe, aucun conteneur)
+led|auto non blanc bleu vert cyan jaune rose rouge|auto|voyant : auto = eteint si tout va bien ; une couleur = allume en continu ; une alerte passe devant
+led_force|0-100|100|intensite de la couleur choisie
+led_surveiller|0-100|20|intensite du jaune (a surveiller) ; 0 = ne pas le montrer
+led_probleme|0-100|50|intensite du rouge (probleme)
+led_critique|0-100|100|intensite du rouge clignotant (critique)
+led_effet|fondu clignote fixe|fondu|facon de montrer un probleme
 L
 }
 ligne() { liste | grep "^$1|"; }
@@ -29,6 +35,7 @@ valeur() {
 valide() { # nom valeur
 	l=$(ligne "$1"); [ -n "$l" ] || { echo "Option inconnue : $1 (beretos-options pour la liste)" >&2; return 1; }
 	[ "$1" != veille ] || case $2 in *[!0-9]* | '' | 0) ;; *) return 0 ;; esac
+	[ "$(champ "$l" 2)" != 0-100 ] || { case $2 in [0-9] | [1-9][0-9] | 100) return 0 ;; esac; echo "$1 : de 0 a 100" >&2; return 1; }
 	for v in $(champ "$l" 2); do [ "$v" != "$2" ] || [ "$2" = MINUTES ] || return 0; done
 	echo "$1 : valeurs possibles : $(champ "$l" 2)" >&2; return 1
 }
@@ -44,12 +51,13 @@ appliquer() { # tout de suite quand c'est possible, sinon le dit
 	gov) for g in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do [ ! -w "$g" ] || echo "$2" > "$g"; done ;;
 	api | sante) p=$(pgrep -f '^gardien garde') && kill $p; : ;; # relance aussitot avec les nouveaux reglages
 	ia) ;;
+	led | led_*) beretos-led tour || : ;;
 	*) echo "$1 : au prochain demarrage" ;;
 	esac
 }
 regler() { valide "$1" "$2" || return 1; [ "$(valeur "$1")" != "$2" ] || return 0; ecrire "$1" "$2"; appliquer "$1" "$2"; }
 case ${1:-} in
-'') liste | while IFS='|' read -r n v d e; do a=$(valeur "$n"); printf '%-10s %-11s %-22s %s\n' "$n" "$a" "[$(echo "$v" | tr ' ' '|')]" "$e"; done ;;
+'') liste | while IFS='|' read -r n v d e; do a=$(valeur "$n"); printf '%-14s %-11s %-22s %s\n' "$n" "$a" "[$(echo "$v" | tr ' ' '|')]" "$e"; done ;;
 profil)
 	case ${2:-} in
 	minimal) r="bureau=non son=non precharge=non exe=non api=non sante=non ia=non base=memoire gov=powersave" ;;

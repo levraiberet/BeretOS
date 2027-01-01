@@ -1,0 +1,88 @@
+#!/bin/sh
+# beretos-acces : qui peut entrer dans la machine, pour faire quoi, et jusqu'a quand. Une cle SSH = une personne ou un programme.
+# Rien ne tourne en plus : le role et la date de fin sont ecrits dans authorized_keys, et c'est sshd qui les fait respecter.
+. /usr/lib/beretos/common.sh
+F=${ACCES_CLES:-/data/beretos/authorized_keys} FIXES=${ACCES_FIXES:-/etc/ssh/authorized_keys}
+umask 077
+usage() { cat >&2 <<'U'
+usage : beretos-acces                                    liste
+        beretos-acces ajouter <nom> <role> [duree] < cle.pub
+        beretos-acces role <nom> <role> [duree]          change le role ou la duree
+        beretos-acces retirer <nom>
+roles : admin             tous les droits
+        ia                outils de beretos-mcp seulement, toutes actions
+        lecture           outils de beretos-mcp qui ne changent rien
+        conteneur:<nom>   uniquement dans ce conteneur, sans voir le reste de la machine
+duree : 30m, 12h, 7j ; sans duree, jusqu'a "retirer". L'acces se ferme tout seul a la fin ; une connexion deja ouverte reste ouverte.
+U
+exit 2; }
+non() { echo "$*" >&2; exit 1; }
+nom_ok() { case $1 in '' | -* | .* | *[!A-Za-z0-9_.-]*) return 1 ;; esac; [ ${#1} -le 64 ]; }
+options() { # role -> options de la cle
+	case $1 in
+	admin) ;;
+	ia) echo 'restrict,command="/usr/bin/beretos-mcp"' ;;
+	lecture) echo 'restrict,command="/usr/bin/beretos-mcp lecture"' ;;
+	conteneur:*) nom_ok "${1#*:}" || return 1; echo "restrict,pty,command=\"/usr/sbin/beretos-acces entrer ${1#*:}\"" ;;
+	*) return 1 ;;
+	esac
+}
+fin() { # duree -> AAAAMMJJhhmmZ
+	n=${1%?}; case $n in '' | *[!0-9]* | 0* | ??????*) return 1 ;; esac
+	case $1 in *m) n=$((n * 60)) ;; *h) n=$((n * 3600)) ;; *j) n=$((n * 86400)) ;; *) return 1 ;; esac
+	date -u -d "@$(($(date +%s) + n))" +%Y%m%d%H%MZ
+}
+vivantes() { # sans les acces termines
+	m=$(date -u +%Y%m%d%H%M)
+	awk -v m="$m" '{ if (match($0, /expiry-time="[0-9]+Z"/) && substr($0, RSTART + 13, 12) + 0 <= m + 0) next; print }' "$F" 2>/dev/null
+}
+admins() { # cles sans limite, dans le texte recu et dans celles de l'image
+	cat - "$FIXES" 2>/dev/null | grep -cE '^(ssh|ecdsa|sk)-'
+}
+poser() { # remplace le fichier d'un coup ; jamais une machine dont plus personne n'a les cles
+	cat > "$F.neuf" || non "Ecriture impossible."
+	if [ "$(admins < "$F.neuf")" -eq 0 ]; then rm -f "$F.neuf"; non "Refuse : plus aucune cle admin permanente, vous ne pourriez plus entrer."; fi
+	sync "$F.neuf" 2>/dev/null; mv "$F.neuf" "$F"
+}
+verrou() { mkdir -p "${F%/*}"; exec 9> "$F.verrou"; flock 9; }
+ligne() { # nom role duree cle
+	o=$(options "$2") || usage
+	if [ -n "$3" ]; then e=$(fin "$3") || usage; o="${o:+$o,}expiry-time=\"$e\""; fi
+	echo "${o:+$o }$4 beretos:$1:$2"
+}
+sans() { vivantes | awk -v n="$1" '{ split($NF, a, ":"); if (!(a[1] == "beretos" && a[2] == n)) print }'; }
+trouver() { vivantes | awk -v n="$1" '{ split($NF, a, ":"); if (a[1] == "beretos" && a[2] == n) print }'; }
+case ${1:-liste} in
+liste)
+	{ sed 's/$/ (image)/' "$FIXES" 2>/dev/null; vivantes; } | grep -E '(^| )(ssh|ecdsa|sk)-' | awk '
+	{ f = "toujours"; if (match($0, /expiry-time="[0-9]+Z"/)) { d = substr($0, RSTART + 13, 12); f = "jusqu au " substr(d, 7, 2) "/" substr(d, 5, 2) " " substr(d, 9, 2) ":" substr(d, 11, 2) " UTC" }
+	  n = $NF; r = "admin"; if (n == "(image)") { n = $(NF - 1) " (image)" } else if (split(n, a, ":") > 2 && a[1] == "beretos") { n = a[2]; r = a[3]; if (a[4] != "") r = r ":" a[4] } else if ($0 !~ /^(ssh|ecdsa|sk)-/) r = "limite a la main"
+	  printf "%-28s %-26s %s\n", n, r, f }' ;;
+ajouter)
+	[ $# = 3 ] || [ $# = 4 ] || usage
+	nom_ok "$2" || non "Nom : lettres, chiffres, point, tiret, souligne."
+	read -r type cle reste || [ -n "${cle:-}" ] || non "Donner la cle publique sur l'entree : beretos-acces ajouter $2 $3 < cle.pub"
+	printf '%s %s\n' "$type" "$cle" | ssh-keygen -l -f - > /dev/null 2>&1 || non "Ce n'est pas une cle publique SSH."
+	l=$(ligne "$2" "$3" "${4:-}" "$type $cle") || exit 2
+	verrou
+	[ -z "$(trouver "$2")" ] || non "$2 existe deja (beretos-acces role ou retirer)."
+	# sshd prend la premiere ligne qui convient : la meme cle deux fois rendrait le role trompeur
+	! { cat "$FIXES" 2>/dev/null; vivantes; } | grep -qF "$cle" || non "Cette cle a deja un acces."
+	{ vivantes; echo "$l"; } | poser && echo "$2 : $3${4:+ pendant $4}" ;;
+role)
+	[ $# = 3 ] || [ $# = 4 ] || usage
+	verrou
+	a=$(trouver "$2"); [ -n "$a" ] || non "$2 : inconnu ici."
+	c=$(echo "$a" | grep -oE '(ssh|ecdsa|sk)-[^ ]+ AAAA[^ ]+'); l=$(ligne "$2" "$3" "${4:-}" "$c") || exit 2
+	{ sans "$2"; echo "$l"; } | poser && echo "$2 : $3${4:+ pendant $4}" ;;
+retirer)
+	[ $# = 2 ] || usage
+	verrou
+	[ -n "$(trouver "$2")" ] || non "$2 : inconnu ici."
+	sans "$2" | poser && echo "$2 : acces retire" ;;
+entrer) # lance par sshd pour le role conteneur ; la commande demandee ne s'execute que dans le conteneur
+	nom_ok "${2:-}" || exit 2
+	[ -t 0 ] && t=-it || t=-i
+	if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then exec podman exec $t "$2" sh -c "$SSH_ORIGINAL_COMMAND"; else exec podman exec $t "$2" sh; fi ;;
+*) usage ;;
+esac

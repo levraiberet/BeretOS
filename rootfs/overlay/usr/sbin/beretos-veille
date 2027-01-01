@@ -2,12 +2,14 @@
 # beretos-veille maintenant [secondes] | auto <minutes> | non | etat : veille en memoire quand le mini PC ne sert a rien.
 # Reveil : paquet magique par le cable (machine.py), bouton, ou horloge si un nombre de secondes est donne.
 . /usr/lib/beretos/common.sh
+. /usr/lib/beretos/led.sh
 C=/data/beretos/veille A=/sys/class/rtc/rtc0/wakealarm
 occupe() { # vrai si quelqu'un ou quelque chose s'en sert
 	[ -e /run/beretos/affichage-coupe ] || return 0 # bureau allume
 	netstat -tn 2>/dev/null | grep ESTABLISHED | awk '{print $4}' | grep -q ':22$' && return 0
 	pidof conmon > /dev/null && return 0 # conteneur en marche
 	pidof podman > /dev/null && return 0
+	pidof claude tmux screen > /dev/null && return 0 # travail laisse en route, meme calme
 	[ -n "$(beretos-maj etat 2>/dev/null | grep nouvelle)" ] && return 0
 	awk '{exit !($1 > 0.30)}' /proc/loadavg
 }
@@ -27,6 +29,7 @@ non) rm -f $C; echo "Veille automatique arretee.";;
 garde) # service lance au demarrage
 	n=0
 	while sleep 30; do
+		led_tour # la seule boucle du voyant
 		m=$(cat $C 2>/dev/null) || { n=0; continue; }
 		if occupe; then n=0; continue; fi
 		n=$((n + 1))

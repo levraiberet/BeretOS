@@ -156,6 +156,34 @@ static void noter_relance(void) {
 	if (bon && !rename(tmp, relance)) { strcpy(avant, ids); connu = 1; }
 }
 
+// Conteneurs qui devraient tourner et se sont arretes seuls, un nom par ligne : lu par le voyant (led.sh).
+static void noter_arretes(void) {
+	static char avant[4096] = "?";
+	char noms[sizeof avant] = "", tmp[300], vers[300];
+	if (access(arret, F_OK) == 0 || access(faite, F_OK)) return;
+	sqlite3 *b = ouvrir(base(), RO);
+	sqlite3_stmt *s = NULL;
+	if (!b) return;
+	int r = sqlite3_prepare_v2(b, "SELECT c.Name FROM ContainerConfig c JOIN ContainerState s ON s.ID=c.ID WHERE json_extract(s.JSON,'$.state') IN (4,6) "
+		"AND NOT coalesce(json_extract(s.JSON,'$.stoppedByUser'),0) AND (json_extract(c.JSON,'$.restart_policy') IN ('always','unless-stopped') "
+		"OR (json_extract(c.JSON,'$.restart_policy')='on-failure' AND coalesce(json_extract(s.JSON,'$.exitCode'),0)<>0)) ORDER BY c.Name LIMIT 16", -1, &s, NULL);
+	size_t n = 0;
+	while (r == OK || r == ROW) {
+		if ((r = sqlite3_step(s)) != ROW) break;
+		const char *nom = (const char *)sqlite3_column_text(s, 0);
+		if (nom && n + strlen(nom) + 2 < sizeof noms) n += sprintf(noms + n, "%s\n", nom);
+	}
+	sqlite3_finalize(s);
+	sqlite3_close(b);
+	if (r != DONE || !strcmp(noms, avant)) return;
+	snprintf(vers, sizeof vers, "%s", env("GARDIEN_ARRETES", "/run/beretos/conteneurs-arretes"));
+	strcpy(avant, noms);
+	if (!n) { unlink(vers); return; }
+	snprintf(tmp, sizeof tmp, "%s.neuve", vers);
+	FILE *f = fopen(tmp, "we");
+	if (f && (fputs(noms, f), !fclose(f))) rename(tmp, vers);
+}
+
 // --- Verifications de sante -------------------------------------------------
 static struct { char id[65]; double periode, prochaine; pid_t pid; int vue; } sante[MAX_SANTE];
 static int nsante, en_cours;
@@ -257,6 +285,7 @@ static int garde(void) {
 				premier_changement = 0;
 				if (sauver()) premier_changement = dernier = t + 10;
 				noter_relance();
+				noter_arretes();
 				if (verifier) lire_sante();
 			} else attente = quand - t;
 		}
@@ -361,7 +390,8 @@ int main(int argc, char **argv) {
 	if (!strcmp(a, "garde")) return garde();
 	if (!strcmp(a, "sauver")) return sauver() ? 1 : 0;
 	if (!strcmp(a, "noter")) { noter_relance(); return 0; }
+	if (!strcmp(a, "arretes")) { noter_arretes(); return 0; }
 	if (!strcmp(a, "relancer")) return relancer();
-	fputs("usage : gardien restaurer|garde|sauver|noter|relancer\n", stderr);
+	fputs("usage : gardien restaurer|garde|sauver|noter|arretes|relancer\n", stderr);
 	return 2;
 }

@@ -1,0 +1,40 @@
+#!/bin/sh
+# beretos-led : voyant de la machine. Eteint quand tout va bien ; jaune faible, rouge en fondu ou rouge clignotant selon la gravite.
+. /usr/lib/beretos/common.sh
+. "${LED_LIB:-/usr/lib/beretos/led.sh}"
+usage() { cat >&2 <<'U'
+usage : beretos-led                    etat et raison
+        beretos-led <couleur>          demandee par un programme, jusqu'a "beretos-led fin" ou au redemarrage
+        beretos-led fin                retire cette demande
+        beretos-led toujours <couleur> allume en continu quand tout va bien (garde d'un demarrage a l'autre)
+        beretos-led auto               eteint quand tout va bien (par defaut)
+        beretos-led non                jamais allume, meme sur un probleme
+        beretos-led force [<niveau>] <0-100>   intensite ; niveau : surveiller, probleme, critique, sinon la couleur choisie
+        beretos-led effet fondu|clignote|fixe  facon de montrer un probleme ; critique clignote toujours
+        beretos-led test               les trois niveaux d'alerte, puis toutes les couleurs
+couleurs : rouge jaune vert cyan bleu rose blanc eteint. Un probleme passe toujours devant.
+U
+exit 2; }
+materiel() { led_sortie || { echo "Cette machine n'a pas de voyant que BeretOS sait commander." >&2; exit 1; }; }
+case ${1:-etat} in
+etat)
+	led_sortie && echo "voyant : $(cut -d' ' -f1 "$LED_ETAT" 2>/dev/null || echo inconnu) ($LED_T)" || echo "voyant : aucun sur cette machine"
+	led_examen
+	echo "critique : ${LED_CRIT:-rien}"; echo "problemes : ${LED_MAL:-aucun}"; echo "a surveiller : ${LED_VOIR:-rien}"
+	echo "reglage : $(option led auto), intensite $(option led_force 100) ; surveiller $(option led_surveiller 20), probleme $(option led_probleme 50) $(option led_effet fondu), critique $(option led_critique 100)" ;;
+auto | non) beretos-options led "$1" ;;
+toujours) [ $# = 2 ] && [ "$2" != eteint ] && led_code "$2" || usage; materiel; beretos-options led "$2" ;;
+force)
+	case $#:$2 in 2:*) beretos-options led_force "$2" ;; 3:surveiller | 3:probleme | 3:critique) beretos-options "led_$2" "$3" ;; *) usage ;; esac ;;
+effet) [ $# = 2 ] || usage; beretos-options led_effet "$2" ;;
+fin) rm -f "$LED_DEMANDE"; led_tour maintenant ;;
+tour) led_tour maintenant ;; # apres un changement de reglage
+arret) led_mettre eteint 0 fixe ;;
+test)
+	materiel
+	echo "a surveiller"; led_mettre jaune "$(option led_surveiller 20)" fixe; sleep 5
+	echo "probleme"; led_mettre rouge "$(option led_probleme 50)" "$(option led_effet fondu)"; sleep 8
+	echo "critique"; led_mettre rouge "$(option led_critique 100)" clignote; sleep 5
+	for c in rouge jaune vert cyan bleu rose blanc; do echo "$c"; led_mettre $c "$(option led_force 100)" fixe; sleep 2; done; led_tour maintenant ;;
+*) [ $# = 1 ] && led_code "$1" || usage; materiel; echo "$1" > "$LED_DEMANDE"; led_tour maintenant ;;
+esac

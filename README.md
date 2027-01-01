@@ -34,6 +34,16 @@ beretos-options profil minimal   # or: serveur, ia, bureau
 beretos-options exe non          # one setting
 ```
 
+**Access by role, with an end date.** `beretos-acces` gives each SSH key a role: everything, AI tools only, read-only, or a single container. The role and the expiry are written in `authorized_keys` and enforced by `sshd` itself, so nothing else runs.
+
+```sh
+beretos-acces ajouter alice conteneur:web 7j < alice.pub   # only the "web" container, for 7 days
+```
+
+**BIOS settings from the running system.** `beretos-bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
+
+**A status light.** On Intel NUC6 and NUC7 kits, the front ring stays off while all is well, and shows dim yellow, pulsing red or blinking red depending on how serious a problem is: stopped container, full or failing disk, lost network, overheating. Colours and brightness are set with `beretos-led`. Elsewhere it uses a status LED exposed by Linux, if there is one (untested on real hardware).
+
 ## Measurements
 
 Measured on a 2017 mini PC (Core i7-7567U, 16 GB, SATA SSD). They will differ on yours.
@@ -83,13 +93,13 @@ Tried successfully: 7-Zip, PuTTY, SQLite, ripgrep, jq, curl, and NSIS and Inno S
 
 - SSH accepts keys only. The general image contains none.
 - **The local screen opens a root terminal without a password**: physical access is full access.
-- An AI connected with `beretos-mcp` has root rights unless you restrict it: `beretos-options ia lecture`, or a forced command on its SSH key. The option is a guard rail, not a barrier, for whoever has an unrestricted key.
+- An AI connected with `beretos-mcp` has root rights unless you restrict it: `beretos-options ia lecture`, or the `lecture` role of `beretos-acces` on its SSH key. The option is a guard rail, not a barrier, for whoever has an unrestricted key.
 - Windows programs have no privileges, but their network access is not filtered.
 - After a power cut, a container created in the last three seconds may be forgotten. Volumes are not affected.
 
 ## Source tree
 
-`kernel/` configuration · `rootfs/` base system (Alpine) · `bureau/` desktop · `passerelle/` Windows runner · `conteneurs/` gardien · `ia/` MCP server · `atelier/` on-demand software · `deploy/` build, network boot, signed updates · `appli/` remote desktop client for Windows · `tests/`
+`kernel/` configuration · `rootfs/` base system (Alpine) · `bureau/` desktop · `passerelle/` Windows runner · `conteneurs/` gardien · `bios/` BIOS settings · `ia/` MCP server · `atelier/` on-demand software · `deploy/` build, network boot, signed updates · `appli/` remote desktop client for Windows · `tests/`
 
 Code comments and most messages are in French.
 

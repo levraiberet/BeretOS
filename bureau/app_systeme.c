@@ -19,7 +19,7 @@ static const struct { const char *name; int parent; enum Icon icon; } pages[PG_C
 static const struct { const char *label, *words; int page; } found[] = { // ce que la recherche trouve
 	{"Résolution et écran", "ecran resolution moniteur affichage", PG_ECRAN}, {"Veille de l'écran", "veille ecran delai", PG_ECRAN},
 	{"Volume et sortie audio", "son volume audio muet casque haut-parleur", PG_SON}, {"Mode d'alimentation", "energie performance silencieux alimentation", PG_ALIM},
-	{"Redémarrer ou éteindre", "arreter redemarrer eteindre", PG_ALIM}, {"Espace de stockage", "stockage disque espace libre", PG_STOCKAGE},
+	{"Voyant de la machine", "voyant led lumiere anneau couleur", PG_ALIM}, {"Redémarrer ou éteindre", "arreter redemarrer eteindre", PG_ALIM}, {"Espace de stockage", "stockage disque espace libre", PG_STOCKAGE},
 	{"Applications en pause", "multitache memoire veille applications", PG_MULTI}, {"Informations système", "a propos version processeur memoire materiel", PG_APROPOS},
 	{"Clavier, souris, USB", "appareils usb clavier souris peripherique", PG_APPAREILS}, {"Wi-Fi", "wifi reseau sans-fil internet", PG_WIFI},
 	{"Ethernet et adresse IP", "ethernet cable ip adresse dns passerelle mac", PG_ETHERNET}, {"Thème clair ou sombre", "theme couleur sombre clair personnalisation", PG_PERSO},

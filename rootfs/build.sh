@@ -92,6 +92,7 @@ done
 install -D -m 755 "$OUT/bureau/beretos-bureau" "$R/usr/bin/beretos-bureau"
 install -m 755 "$OUT/conteneurs/gardien" "$R/usr/bin/gardien" # conteneurs/build.sh
 install -m 755 "$OUT/conteneurs/beretos-mcp" "$R/usr/bin/beretos-mcp" # ia/mcp.c
+install -D -m 755 "$OUT/conteneurs/beretos-bios" "$R/usr/sbin/beretos-bios" # bios/bios.c
 install -m 755 "$OUT/bureau/passerelle" "$R/usr/bin/passerelle" # programmes Windows (passerelle/build.sh)
 install -m 755 "$OUT/bureau/passerelle32" "$R/usr/bin/passerelle32" # les memes en 32 bits, dont la plupart des installateurs
 [ ! -f "$OUT/bureau/passerelle-gl" ] || install -D -m 755 "$OUT/bureau/passerelle-gl" "$R/usr/lib/beretos/passerelle-gl" # variante 3D (Mesa des logiciels)
@@ -105,7 +106,7 @@ cp -a "$HERE/overlay/." "$R/"
 # Plages d'identifiants pour --userns=auto
 for f in subuid subgid; do echo containers:2147483647:2147483648 > "$R/etc/$f"; done
 mkdir -p "$R/etc/containers/containers.conf.d"
-chmod 755 "$R"/usr/lib/beretos/time.sh "$R/init" "$R/sbin/beretos-init" "$R"/usr/lib/beretos/*.sh "$R/usr/sbin/beretos-disk" "$R/usr/sbin/beretos-maj" "$R/usr/sbin/beretos-affichage" "$R/usr/sbin/beretos-veille" "$R/usr/sbin/beretos-options" "$R/usr/sbin/beretos-ia" "$R/usr/sbin/wifi" "$R/usr/bin/atelier" \
+chmod 755 "$R"/usr/lib/beretos/time.sh "$R/init" "$R/sbin/beretos-init" "$R"/usr/lib/beretos/*.sh "$R/usr/sbin/beretos-disk" "$R/usr/sbin/beretos-maj" "$R/usr/sbin/beretos-affichage" "$R/usr/sbin/beretos-veille" "$R/usr/sbin/beretos-led" "$R/usr/sbin/beretos-acces" "$R/usr/sbin/beretos-options" "$R/usr/sbin/beretos-ia" "$R/usr/sbin/wifi" "$R/usr/bin/atelier" \
 	"$R/usr/bin/beretos-info" "$R/usr/bin/docker-compose" "$R/etc/acpi/PWRF/00000080"
 ln -sf podman "$R/usr/bin/docker"
 echo "$VERSION" > "$R/etc/beretos-version"

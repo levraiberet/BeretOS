@@ -34,6 +34,12 @@ beretos-options profil minimal   # ou serveur, ia, bureau
 beretos-options exe non          # un seul réglage
 ```
 
+**Des accès par rôle, avec une date de fin.** `beretos-acces` donne à chaque clé SSH un rôle : tout, outils d'IA seulement, lecture seule, ou un seul conteneur. C'est `sshd` qui fait respecter le rôle et la date : aucun programme de plus.
+
+**Les réglages du BIOS depuis le système.** `beretos-bios` montre chaque réglage avec son nom, sa valeur et ses choix, et peut en changer un après sauvegarde. La lecture marche sur la machine d'essai ; l'écriture n'a été essayée que sur une copie de ses variables.
+
+**Un voyant d'état.** Sur les NUC6 et NUC7 d'Intel, l'anneau reste éteint quand tout va bien, puis passe au jaune faible, au rouge en fondu ou au rouge clignotant selon la gravité. Couleurs et intensités se règlent avec `beretos-led`.
+
 ## Mesures, essai, matériel
 
 Les mesures, la construction, le démarrage sur clé USB, le matériel pris en charge et les limites sont dans le [README anglais](README.md). L'essentiel :

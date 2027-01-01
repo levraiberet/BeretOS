@@ -125,6 +125,9 @@ if [ "${PROFIL:-pc}" = pc ]; then
 fi
 rm -f "$O/usr/initramfs_inc_data"
 mk bzImage modules
+# Nos pilotes, hors du noyau officiel (led : voyant des NUC6 et NUC7).
+rm -rf "$WORK/led"; cp -r "$HERE/led" "$WORK/led"
+mk M="$WORK/led" modules
 
 cp "$O/arch/x86/boot/bzImage" "$OUT/bzImage"
 mk -s kernelrelease | tail -1 >"$OUT/kernel.release"
@@ -133,6 +136,7 @@ cp "$O/.config" "$OUT/kernel.config"
 # Modules : archive avec lib/modules/<release>/ a la racine.
 rm -rf "$WORK/modroot"
 mk INSTALL_MOD_PATH="$WORK/modroot" INSTALL_MOD_STRIP=1 DEPMOD=/sbin/depmod modules_install >/dev/null
+mk INSTALL_MOD_PATH="$WORK/modroot" INSTALL_MOD_STRIP=1 DEPMOD=/sbin/depmod M="$WORK/led" modules_install >/dev/null
 rm -f "$WORK/modroot"/lib/modules/*/{build,source}
 tar -C "$WORK/modroot" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - lib | zstd -q -19 -f -o "$OUT/modules.tar.zst"
 chmod 644 "$OUT/modules.tar.zst"
