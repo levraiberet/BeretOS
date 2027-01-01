@@ -1,5 +1,5 @@
 #!/bin/bash
-# Construction reproductible du noyau BeretOS (a lancer sur vela-build).
+# Construction reproductible du noyau BeretOS (a lancer sur un PC Linux x86-64).
 #
 #   build.sh                      -> ~/beretos/out/{bzImage,kernel.release,kernel.config,modules.tar.zst}
 #   INITRAMFS=x.cpio.zst CMDLINE="..." OUT=dir build.sh   -> noyau avec initramfs et ligne de commande integres

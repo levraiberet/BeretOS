@@ -2,7 +2,7 @@
 # Verifie dans QEMU qu'une racine demarre et accepte une cle SSH (cle jetable ajoutee a la volee).
 # Avec LOGICIELS=<logiciels.sqsh> : disque de donnees et carte son en plus ; SUITE=<script> : execute dans la VM
 # (dossier du script copie dans /tmp/essai, resultats recuperes dans SORTIE).
-# Usage : essai-vm.sh <rootfs.cpio.zst> [port]      A lancer sur vela-build AVANT tout envoi sur le mini PC.
+# Usage : essai-vm.sh <rootfs.cpio.zst> [port]      A lancer sur un PC Linux x86-64 AVANT tout envoi sur le mini PC.
 set -eu
 R=$(realpath "$1") P=${2:-2291} K=${KERNEL:-$(ls "$HOME"/beretos/out02/bzImage)}
 W=$(mktemp -d); trap 'kill $Q 2>/dev/null; rm -rf -- "${W:?}"' EXIT

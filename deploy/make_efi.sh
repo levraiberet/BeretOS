@@ -1,5 +1,5 @@
 #!/bin/bash
-# Assemble ~/beretos/out/beretos.efi (a lancer sur vela-build).
+# Assemble ~/beretos/out/beretos.efi (a lancer sur un PC Linux x86-64).
 #
 #   make_efi.sh                    -> noyau avec initramfs et ligne de commande integres (kernel/build.sh)
 #   MODE=uki KERNEL=bzImage make_efi.sh

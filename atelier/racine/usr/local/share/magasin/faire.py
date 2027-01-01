@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 # faire.py <dossier des APKINDEX et cache apk> <catalogue> : ecrit dans le catalogue les tailles, la licence et la
-# version lues dans l'index signe des depots Alpine. A relancer sur vela-build, pas sur le mini PC. Les paquets sont
+# version lues dans l'index signe des depots Alpine. A relancer sur un PC Linux x86-64, pas sur le mini PC. Les paquets sont
 # resolus par "apk add --simulate" : taille installee et telechargement = ce qui s'ajoute a la base commune.
 # APK="commande apk avec --root, --keys-dir, --repositories-file et --cache-dir" (voir l'en-tete du catalogue).
 import glob, os, re, shlex, subprocess, sys, tarfile

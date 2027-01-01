@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mise a jour avec essai et retour, en vrai, dans une VM UEFI (OVMF). A lancer sur vela-build apres construire.sh.
+# Mise a jour avec essai et retour, en vrai, dans une VM UEFI (OVMF). A lancer sur un PC Linux x86-64 apres construire.sh.
 # Quatre cas : signature etrangere refusee ; version qui plante -> l'ancienne revient seule ; bonne version adoptee ; retour arriere.
 set -eu
 B=$HOME/beretos P=${1:-2297}; T=$B/vm/maj; rm -rf -- "${T:?}"; mkdir -p "$T"; cd "$T"

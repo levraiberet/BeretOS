@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lanceur des tests BeretOS.
 
-  QEMU (sur vela-build) :  python3 run.py --target qemu --image beretos|alpine [--suite func|bench|all]
+  QEMU (sur un PC Linux x86-64) :  python3 run.py --target qemu --image beretos|alpine [--suite func|bench|all]
   Vrai mini PC (depuis le PC): python  run.py --target machine [--host 169.254.77.2]
 """
 import argparse

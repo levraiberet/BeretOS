@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests QEMU du noyau (emulation TCG). A lancer sur vela-build : ~/beretos/kernel/test/run.sh
+# Tests QEMU du noyau (emulation TCG). A lancer sur un PC Linux x86-64 : ~/beretos/kernel/test/run.sh
 # 1) -kernel + initrd externe  2) image EFI a initramfs/cmdline integres, demarree par OVMF.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

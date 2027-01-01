@@ -1,5 +1,5 @@
 #!/bin/sh
-# Remplace podman pendant les essais sans ecran (vela-build n'a pas podman).
+# Remplace podman pendant les essais sans ecran (le serveur de construction n'a pas podman).
 echo "$*" >> /essai/podman.log 2>/dev/null
 case $1 in
 exec) echo "console dans $3"; exec /bin/sh ;;

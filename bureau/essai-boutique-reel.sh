@@ -1,5 +1,5 @@
 #!/bin/bash
-# essai-boutique-reel.sh <commande de magasin>... : le VRAI script (telechargements compris), sur vela-build.
+# essai-boutique-reel.sh <commande de magasin>... : le VRAI script (telechargements compris), sur un PC Linux x86-64.
 # Les racines installees vont en memoire (MAG, /dev/shm) : rien sur le disque. La racine d'essai doit avoir apk
 # (apk.static en /usr/sbin/apk), ses cles, ses depots et les certificats. TRACE=fichier : strace des montages.
 set -u

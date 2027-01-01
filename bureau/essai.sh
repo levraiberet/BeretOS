@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai sans ecran sur vela-build : rejoue des actions et prend des captures PNG.
+# Essai sans ecran sur un PC Linux x86-64 : rejoue des actions et prend des captures PNG.
 # Usage : essai.sh <scenario.txt> <dossier de sortie>   (une commande par ligne, "wait <s>" pour attendre)
 set -eu
 SDK=${HOME:?}/beretos/bureau/sdk${ESPACE:+-$ESPACE} M=/tmp/maison${ESPACE:+-$ESPACE} OUT=$(realpath -m "$2") SC=$(realpath "$1")

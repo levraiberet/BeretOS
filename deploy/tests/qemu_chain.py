@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Chaine complete sur vela-build, sans sudo :  unshare -Urn python3 qemu_chain.py
+"""Chaine complete sur un PC Linux x86-64, sans sudo :  unshare -Urn python3 qemu_chain.py
 
 1. isolation DHCP : un "reseau domestique" (veth) n'obtient aucune reponse, le cable oui ;
 2. OVMF demarre en PXE UEFI sur tap0, depuis pxe_server, des images construites par make_efi.sh ;

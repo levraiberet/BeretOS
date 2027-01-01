@@ -1,4 +1,4 @@
-# Vrais sites (Internet de vela-build) pilotes par Marionette : temps, octets, processeur, memoire. Charge par essai-web.py.
+# Vrais sites (Internet du serveur de construction) pilotes par Marionette : temps, octets, processeur, memoire. Charge par essai-web.py.
 # Chaque mesure part d'une copie du meme profil deja rode (listes d'uBlock compilees, cache HTTP sans le site).
 # Aucun compte, aucun contournement : on clique seulement "Tout refuser" quand le site le propose.
 class Marionette:

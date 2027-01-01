@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compile le bureau sur vela-build, dans une racine Alpine (la meme version que BeretOS), sans sudo.
+# Compile le bureau sur un PC Linux x86-64, dans une racine Alpine (la meme version que BeretOS), sans sudo.
 # Sortie : ~/beretos/out/bureau/ (programme, polices reduites au latin, clavier compile).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compile la passerelle (statique, musl) sur vela-build : « passerelle » (x86-64) dans la racine Alpine de bureau/build.sh,
+# Compile la passerelle (statique, musl) sur un PC Linux x86-64 : « passerelle » (x86-64) dans la racine Alpine de bureau/build.sh,
 # et « passerelle32 » (i386, programmes Windows 32 bits) dans une racine Alpine x86 creee ici au premier usage.
 # Usage : ESPACE=exe sh build.sh   (VARIANTE=asan pour les essais du chargeur, ARCHS=64 ou 32 pour n'en construire qu'un)
 set -eu
@@ -37,7 +37,7 @@ for bits in $ARCHS; do
 	D=$SDK/passerelle${ESPACE:+-$ESPACE}
 	rm -rf -- "${D:?}"
 	mkdir -p "$D" "$SDK/tmp"
-	cp -r "$HERE"/*.c "$HERE"/*.h "$HERE"/preload "$HERE"/tls "$D/"
+	cp -r "$HERE"/*.c "$HERE"/*.h "$HERE"/preload "$HERE"/tls "$HERE"/outils "$D/"
 	cp "$HERE/../bureau/gfx.c" "$HERE/../bureau/bureau.h" "$D/"
 	cp "$HERE/make.sh" "$D/"
 	unshare -Ur --map-root-user env MARCH="${MARCH:-skylake}" VARIANTE="${VARIANTE:-}" chroot "$SDK" /bin/sh "/passerelle${ESPACE:+-$ESPACE}/make.sh"

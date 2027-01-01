@@ -1,5 +1,5 @@
 #!/bin/bash
-# Construit sur vela-build les images de test v1..v4 : vrai noyau BeretOS + busybox de l'hote.
+# Construit sur un PC Linux x86-64 les images de test v1..v4 : vrai noyau BeretOS + busybox de l'hote.
 # MODE=builtin (defaut) compile dans ~/beretos/deploy/kwork sans toucher au dossier de l'agent noyau.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -28,7 +28,8 @@ from pathlib import Path
 import pxe_server as srv
 
 KEY = Path(__file__).resolve().parent.parent / "keys" / "beretos_ed25519"
-BUILD = os.environ.get("BERETOS_BUILD", "vela-build")
+LOCAL = Path(__file__).with_name("serveur.local")  # nom du serveur de construction, jamais publie
+BUILD = os.environ.get("BERETOS_BUILD") or (LOCAL.read_text().strip() if LOCAL.exists() else "serveur-de-construction")
 SERVER = os.environ.get("BERETOS_SERVER", "127.0.0.1")
 HEALTH_PORT = int(os.environ.get("BERETOS_HEALTH_PORT", "8077"))
 DATA = srv.DEFAULT_DATA

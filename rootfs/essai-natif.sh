@@ -1,5 +1,5 @@
 #!/bin/sh
-# Essais natifs sur vela-build : protection thermique (faux sysfs) et cout CPU de
+# Essais natifs sur un PC Linux x86-64 : protection thermique (faux sysfs) et cout CPU de
 # l'ecran d'etat, avec le busybox de l'image (chroot dans un espace de noms).
 set -u
 T=$HOME/beretos/rootfs/test/native
