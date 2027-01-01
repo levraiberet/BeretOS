@@ -42,6 +42,15 @@ beretos-acces ajouter alice conteneur:web 7j < alice.pub   # only the "web" cont
 
 **BIOS settings from the running system.** `beretos-bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
 
+**The same desktop inside a game.** `bureau/moteur/` builds the desktop as a C library: the host program gives it time, mouse and keyboard, and gets an image to put on a texture, such as a computer screen in a 3D scene. It starts no process and opens no window. At 1280x720 the test program uses 10 MB in total, and a frame where nothing changed costs almost nothing. Commands such as "reboot" go to the game, which decides what they do.
+
+```c
+beretos_open(1280, 720);
+if (beretos_tick(dt)) upload(beretos_pixels());   /* each frame */
+```
+
+It currently builds on Linux only, without the terminal, the media player, sound or external programs. Windows, WebAssembly and game engine plugins are planned, not done.
+
 **A status light.** On Intel NUC6 and NUC7 kits, the front ring stays off while all is well, and shows dim yellow, pulsing red or blinking red depending on how serious a problem is: stopped container, full or failing disk, lost network, overheating. Colours and brightness are set with `beretos-led`. Elsewhere it uses a status LED exposed by Linux, if there is one (untested on real hardware).
 
 ## Measurements
