@@ -42,6 +42,8 @@ beretos-acces ajouter alice conteneur:web 7j < alice.pub   # only the "web" cont
 
 **BIOS settings from the running system.** `beretos-bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
 
+**Memory you can account for.** `beretos-flamme` draws a flame graph of physical memory, including what `free` never shows: page descriptors, boot-time tables, DMA buffers, graphics memory. It guided version 0.9.4, which went from 721 MB to 614 MB of physical RAM on the 16 GB test machine (`free`: 148 MB to 111 MB, desktop and one container running). The system image now moves from RAM to the internal disk a few seconds after boot, and the compressed swap starts small and grows only when the kernel reports memory pressure.
+
 **The same desktop inside a game.** `bureau/moteur/` builds the desktop as a C library: the host program gives it time, mouse and keyboard, and gets an image to put on a texture, such as a computer screen in a 3D scene. It starts no process and opens no window. At 1280x720 the test program uses 10 MB in total, and a frame where nothing changed costs almost nothing. Commands such as "reboot" go to the game, which decides what they do.
 
 ```c
@@ -64,7 +66,7 @@ Measured on a 2017 mini PC (Core i7-7567U, 16 GB, SATA SSD). They will differ on
 | `podman exec` | 199 ms | 83 ms | |
 | Windows event round trip, 32 other threads asleep | 62 µs, and could hang | 6 to 7 µs | |
 
-From kernel start to all health checks passing: 1.9 s. `free` reports 171 MB in use with the desktop running, not counting the system image, which also stays in RAM. Qwen3 0.6B (Q8) writes 23 tokens per second on the CPU and 17 on the integrated GPU.
+From kernel start to all health checks passing: 1.9 s. `free` reports 111 MB in use with the desktop and one container running. Qwen3 0.6B (Q8) writes 23 tokens per second on the CPU and 17 on the integrated GPU.
 
 With the `serveur` profile, `free` reports 56 MB in a virtual machine with two containers running.
 

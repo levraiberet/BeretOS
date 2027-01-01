@@ -93,6 +93,7 @@ install -D -m 755 "$OUT/bureau/beretos-bureau" "$R/usr/bin/beretos-bureau"
 install -m 755 "$OUT/conteneurs/gardien" "$R/usr/bin/gardien" # conteneurs/build.sh
 install -m 755 "$OUT/conteneurs/beretos-mcp" "$R/usr/bin/beretos-mcp" # ia/mcp.c
 install -D -m 755 "$OUT/conteneurs/beretos-bios" "$R/usr/sbin/beretos-bios" # bios/bios.c
+install -m 755 "$OUT/conteneurs/beretos-flamme" "$R/usr/sbin/beretos-flamme" # mesure/flamme.c
 install -m 755 "$OUT/bureau/passerelle" "$R/usr/bin/passerelle" # programmes Windows (passerelle/build.sh)
 install -m 755 "$OUT/bureau/passerelle32" "$R/usr/bin/passerelle32" # les memes en 32 bits, dont la plupart des installateurs
 [ ! -f "$OUT/bureau/passerelle-gl" ] || install -D -m 755 "$OUT/bureau/passerelle-gl" "$R/usr/lib/beretos/passerelle-gl" # variante 3D (Mesa des logiciels)

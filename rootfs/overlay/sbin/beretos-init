@@ -54,7 +54,7 @@ supervise syslogd syslogd -n -O /var/log/messages -s 1024 -b 1
 /usr/lib/beretos/storage.sh &
 /usr/lib/beretos/net.sh &
 /usr/lib/beretos/sshd.sh &
-( wait_file /run/beretos/storage.ready; beretos-affichage demarrage; wifi demarrage ) &
+( wait_file /run/beretos/storage.ready; [ ! -f /data/beretos/parefeu ] || beretos-parefeu appliquer; beretos-affichage demarrage; wifi demarrage ) &
 supervise veille beretos-veille garde
 supervise acpid acpid -f
 # NTP continu (serveur DHCP, plus le pool si un DNS existe), une fois l'heure traitee.

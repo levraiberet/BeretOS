@@ -38,6 +38,8 @@ beretos-options exe non          # un seul réglage
 
 **Les réglages du BIOS depuis le système.** `beretos-bios` montre chaque réglage avec son nom, sa valeur et ses choix, et peut en changer un après sauvegarde. La lecture marche sur la machine d'essai ; l'écriture n'a été essayée que sur une copie de ses variables.
 
+**Une mémoire dont on connaît chaque morceau.** `beretos-flamme` dessine la mémoire physique en flame graph, y compris ce que `free` ne montre jamais : description des pages, tables du démarrage, tampons, mémoire graphique. Il a guidé la version 0.9.4, passée de 721 à 614 Mo de RAM physique sur la machine d'essai de 16 Go (`free` : de 148 à 111 Mo, bureau et un conteneur en marche). Le système quitte la mémoire pour le disque interne quelques secondes après le démarrage, et le swap compressé commence petit puis grandit seulement quand la mémoire manque.
+
 **Le même bureau dans un jeu.** `bureau/moteur/` construit le bureau en bibliothèque C : le jeu lui donne le temps, la souris et le clavier, et reçoit une image à poser sur un écran de sa scène. En 1280x720, le programme d'essai utilise 10 Mo en tout. Pour l'instant sous Linux seulement, sans terminal, lecteur multimédia, son ni programmes extérieurs ; Windows, WebAssembly et les modules pour moteurs de jeu restent à faire.
 
 **Un voyant d'état.** Sur les NUC6 et NUC7 d'Intel, l'anneau reste éteint quand tout va bien, puis passe au jaune faible, au rouge en fondu ou au rouge clignotant selon la gravité. Couleurs et intensités se règlent avec `beretos-led`.

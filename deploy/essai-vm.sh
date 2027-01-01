@@ -2,10 +2,11 @@
 # Verifie dans QEMU qu'une racine demarre et accepte une cle SSH (cle jetable ajoutee a la volee).
 # Avec LOGICIELS=<logiciels.sqsh> : disque de donnees et carte son en plus ; SUITE=<script> : execute dans la VM
 # (dossier du script copie dans /tmp/essai, resultats recuperes dans SORTIE).
+# LIGNE=<options du noyau> : les memes que l'image a essayer. SERIE=<fichier> : garde la console.
 # Usage : essai-vm.sh <rootfs.cpio.zst> [port]      A lancer sur un PC Linux x86-64 AVANT tout envoi sur le mini PC.
 set -eu
 R=$(realpath "$1") P=${2:-2291} K=${KERNEL:-$(ls "$HOME"/beretos/out02/bzImage)}
-W=$(mktemp -d); trap 'kill $Q 2>/dev/null; rm -rf -- "${W:?}"' EXIT
+W=$(mktemp -d); trap 'kill $Q 2>/dev/null; [ -z "${SERIE:-}" ] || cp "$W/serie" "$SERIE"; rm -rf -- "${W:?}"' EXIT
 ssh-keygen -q -t ed25519 -N '' -f "$W/k"
 mkdir -p "$W/x/etc/ssh"; cp "$W/k.pub" "$W/x/etc/ssh/authorized_keys"; chmod 600 "$W/x/etc/ssh/authorized_keys"
 (cd "$W/x" && echo etc/ssh/authorized_keys | cpio -o -H newc -R 0:0 --quiet) > "$W/x.cpio"
@@ -17,7 +18,7 @@ if [ -n "${LOGICIELS:-}" ]; then
 	X=(-drive "file=$W/disque,format=raw,if=virtio" -audiodev "wav,id=son,path=${SORTIE:-$W}/son.wav" -device intel-hda -device hda-output,audiodev=son)
 fi
 # Noyau compile pour Skylake : il faut -cpu max. Sans KVM, compter environ une minute.
-qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max,vendor=GenuineIntel,family=6,model=158,stepping=9 -m ${MEMOIRE:-2048} -smp ${COEURS:-2} "${X[@]}" -kernel "$K" -initrd "$W/initrd" -append "console=ttyS0 panic=10 beretos.noreboot" \
+qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max,vendor=GenuineIntel,family=6,model=158,stepping=9 -m ${MEMOIRE:-2048} -smp ${COEURS:-2} "${X[@]}" -kernel "$K" -initrd "$W/initrd" -append "console=ttyS0 panic=10 beretos.noreboot ${LIGNE:-}" \
 	-nic user,model=e1000e,hostfwd=tcp:127.0.0.1:$P-:22 -display none -serial "file:$W/serie" -no-reboot & Q=$!
 s() { ssh -i "$W/k" -p "$P" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1 "$@"; }
 for _ in $(seq 1 120); do

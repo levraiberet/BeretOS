@@ -479,3 +479,5 @@ CONFIG_WATCHDOG_SYSFS=y
 # CONFIG_RUNTIME_TESTING_MENU is not set
 # Mise a jour du BIOS depuis BeretOS (/dev/efi_capsule_loader)
 CONFIG_EFI_CAPSULE_LOADER=y
+# (coupe tant que l'essai n'est pas concluant) Tampon DMA de secours : 64 Mo reserves d'office ; ici 4 Mo (swiotlb=2048, make_efi.sh), agrandis par le noyau si un pilote en a besoin
+# CONFIG_SWIOTLB_DYNAMIC is not set

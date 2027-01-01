@@ -43,6 +43,19 @@ else
 fi
 mount_label BERETOS_BULK /mnt/bulk
 
+# Le systeme quitte la memoire pour le disque interne (48 Mo). beretos-options image memoire pour survivre a un disque qui lache.
+deposer() {
+	[ "$(cat /run/beretos/storage)" = disque ] && [ "$(option image disque)" = disque ] && [ -f /usr.sqsh ] || return
+	p=$(readlink -f "/sys/class/block/$(awk '$2 == "/data" {sub("/dev/", "", $1); print $1; exit}' /proc/mounts)")
+	case $p in */usb* | */mmc* | '') return ;; esac
+	mkdir -p /data/beretos/systeme
+	f=/data/beretos/systeme/$(cat /etc/beretos-version).sqsh
+	nice -n 19 gardien image "$f" 2>>/var/log/gardien.log || return
+	for v in /data/beretos/systeme/*; do [ "$v" = "$f" ] || rm -f "$v"; done
+	log "systeme sur le disque : memoire rendue"
+}
+( sleep 3; deposer ) &
+
 # TRIM periodique des SSD (preferable a l'option discard au montage).
 for m in /data /mnt/bulk; do
 	mountpoint -q $m && supervise "fstrim-${m##*/}" sh -c "sleep 300; while :; do fstrim -v $m; sleep 86400; done"

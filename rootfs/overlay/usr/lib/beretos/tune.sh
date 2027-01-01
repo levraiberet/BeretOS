@@ -1,12 +1,12 @@
 #!/bin/sh
-# zram (zstd, moitie de la RAM) et gouverneur CPU.
+# zram et gouverneur CPU.
 . /usr/lib/beretos/common.sh
 modprobe -q zram
 if [ -e /sys/block/zram0/disksize ]; then
-	mem_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo)
-	echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || log "zram : zstd indisponible"
-	echo "$((mem_kb / 2))K" > /sys/block/zram0/disksize &&
-		mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
+	# Vide, un zram de 8 Go coute 44 Mo de tables. On garde un coussin de 512 Mo (3 Mo) ; gardien ajoute le reste quand
+	# la memoire manque pour de bon (swap.sh).
+	echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null
+	echo 512M > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
 fi
 # Attentes internes du noyau raccourcies : creer et detruire un conteneur en enchaine plusieurs (78 -> 54 ms, reseau 264 -> 184).
 echo 1 > /sys/kernel/rcu_expedited 2>/dev/null

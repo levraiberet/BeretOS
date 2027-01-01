@@ -10,6 +10,8 @@
 // SATA. Elle est recopiee en entier, de facon atomique, une seconde apres le dernier changement. Une coupure de courant
 // peut donc faire oublier un conteneur cree dans les dernieres secondes, jamais abimer la base ni un volume.
 #define _GNU_SOURCE
+#include <linux/loop.h>
+#include <sys/ioctl.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -259,6 +261,14 @@ static int ecouter(void) {
 	return s;
 }
 
+// Le noyau reveille gardien quand des programmes ont attendu de la memoire 100 ms sur une seconde. Rien d'ici la.
+static int pression(void) {
+	int f = open("/proc/pressure/memory", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+	static const char s[] = "some 100000 1000000";
+	if (f >= 0 && write(f, s, sizeof s) < 0) { close(f); f = -1; }
+	return f;
+}
+
 static int garde(void) {
 	sigset_t m;
 	sigemptyset(&m);
@@ -276,7 +286,8 @@ static int garde(void) {
 	*strrchr(d, '/') = 0;
 	if (fs < 0 || fi < 0 || inotify_add_watch(fi, d, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE) < 0) { note("%s : %s", d, strerror(errno)); return 1; }
 	double premier_changement = maintenant(), dernier = premier_changement, api_repos = 0;
-	pid_t api = 0;
+	pid_t api = 0, grand = 0;
+	int psi = access("/usr/lib/beretos/swap.sh", X_OK) ? -1 : pression();
 	for (int fini = 0; !fini;) {
 		double t = maintenant(), attente = -1;
 		if (premier_changement) { // une seconde apres le dernier changement, trois au plus
@@ -298,14 +309,15 @@ static int garde(void) {
 			} else if (en_cours < MAX_EN_COURS && (attente < 0 || sante[i].prochaine - t < attente)) attente = sante[i].prochaine - t;
 		}
 		if (api_repos > t && (attente < 0 || api_repos - t < attente)) attente = api_repos - t;
-		struct pollfd p[] = {{fs, POLLIN, 0}, {fi, POLLIN, 0}, {api || api_repos > t ? -1 : fa, POLLIN, 0}};
-		if (poll(p, 3, attente < 0 ? -1 : (int)(attente * 1000) + 1) < 0 && errno != EINTR) return 1;
+		struct pollfd p[] = {{fs, POLLIN, 0}, {fi, POLLIN, 0}, {api || api_repos > t ? -1 : fa, POLLIN, 0}, {grand || access("/run/beretos/swap-plus", F_OK) == 0 ? -1 : psi, POLLPRI, 0}};
+		if (poll(p, 4, attente < 0 ? -1 : (int)(attente * 1000) + 1) < 0 && errno != EINTR) return 1;
 		if (p[0].revents) {
 			struct signalfd_siginfo s;
 			while (read(fs, &s, sizeof s) == sizeof s)
 				if (s.ssi_signo != SIGCHLD) fini = 1;
 			int st;
 			for (pid_t q; (q = waitpid(-1, &st, WNOHANG)) > 0;) {
+				if (q == grand) grand = 0;
 				if (q == api) {
 					api = 0;
 					if (st) { note("API : code %d", st); api_repos = maintenant() + 5; } // pas de relance en boucle
@@ -327,6 +339,11 @@ static int garde(void) {
 					}
 				}
 		}
+		if (p[3].revents & POLLERR) { close(psi); psi = -1; }
+		else if (p[3].revents & POLLPRI) {
+			char *v[] = {"/usr/lib/beretos/swap.sh", "plus", NULL};
+			if ((grand = lancer(v, -1)) < 0) grand = 0;
+		}
 		if (p[2].revents & POLLIN) {
 			char *v[] = {"podman", "system", "service", "--time", "30", NULL};
 			api = lancer(v, fa);
@@ -336,6 +353,42 @@ static int garde(void) {
 	if (api) kill(api, SIGTERM);
 	noter_relance();
 	return sauver() ? 1 : 0;
+}
+
+// gardien image <fichier> : le systeme (/usr.sqsh, 48 Mo) est garde en memoire ; une fois une copie identique sur le disque,
+// le montage passe dessus sans s'interrompre et la memoire est rendue. Le noyau garde en cache ce qui sert.
+static int identiques(int a, int b, off_t n) {
+	static char x[1 << 17], y[1 << 17];
+	for (off_t o = 0; o < n;) {
+		ssize_t r = pread(a, x, sizeof x, o);
+		if (r <= 0 || pread(b, y, r, o) != r || memcmp(x, y, r)) return 0;
+		o += r;
+	}
+	return 1;
+}
+static int image(const char *vers) {
+	const char *de = env("GARDIEN_IMAGE", "/usr.sqsh"), *boucle = env("GARDIEN_BOUCLE", "/dev/loop0");
+	static char x[1 << 17];
+	char tmp[300];
+	struct stat s, t;
+	struct loop_info64 i;
+	int a = open(de, O_RDONLY | O_CLOEXEC), l = open(boucle, O_RDONLY | O_CLOEXEC), b;
+	if (a < 0 || l < 0 || fstat(a, &s) || ioctl(l, LOOP_GET_STATUS64, &i) || i.lo_inode != s.st_ino) { note("image : deja sur le disque, ou montage inattendu"); return 1; }
+	b = open(vers, O_RDONLY | O_CLOEXEC);
+	if (b < 0 || fstat(b, &t) || t.st_size != s.st_size || !identiques(a, b, s.st_size)) {
+		if (b >= 0) close(b);
+		snprintf(tmp, sizeof tmp, "%s.neuve", vers);
+		b = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0400);
+		off_t o = 0;
+		for (ssize_t r; b >= 0 && (r = pread(a, x, sizeof x, o)) > 0; o += r) if (pwrite(b, x, r, o) != r) break;
+		// relue depuis le disque, pas depuis le cache
+		if (b < 0 || o != s.st_size || fsync(b) || posix_fadvise(b, 0, 0, POSIX_FADV_DONTNEED) || !identiques(a, b, o) || rename(tmp, vers)) { note("image : copie impossible, le systeme reste en memoire"); unlink(tmp); return 1; }
+		close(b);
+		b = open(vers, O_RDONLY | O_CLOEXEC);
+	}
+	if (b < 0 || ioctl(l, LOOP_CHANGE_FD, b)) { note("image : %s", strerror(errno)); return 1; }
+	if (unlink(de)) note("image : %s", strerror(errno));
+	return 0;
 }
 
 static int restaurer(void) {
@@ -385,6 +438,7 @@ int main(int argc, char **argv) {
 	snprintf(faite, sizeof faite, "%s.relance-faite", ici);
 	snprintf(conf, sizeof conf, "%s", env("GARDIEN_CONF", "/etc/containers/containers.conf.d/50-gardien.conf"));
 	snprintf(sock, sizeof sock, "%s", env("GARDIEN_SOCKET", "/run/podman/podman.sock"));
+	if (argc == 3 && !strcmp(argv[1], "image")) return image(argv[2]);
 	const char *a = argc == 2 ? argv[1] : "";
 	if (!strcmp(a, "restaurer")) return restaurer();
 	if (!strcmp(a, "garde")) return garde();
@@ -392,6 +446,6 @@ int main(int argc, char **argv) {
 	if (!strcmp(a, "noter")) { noter_relance(); return 0; }
 	if (!strcmp(a, "arretes")) { noter_arretes(); return 0; }
 	if (!strcmp(a, "relancer")) return relancer();
-	fputs("usage : gardien restaurer|garde|sauver|noter|arretes|relancer\n", stderr);
+	fputs("usage : gardien restaurer|garde|sauver|noter|arretes|relancer|image <fichier>\n", stderr);
 	return 2;
 }

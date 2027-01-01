@@ -30,6 +30,7 @@ garde) # service lance au demarrage
 	n=0
 	while sleep 30; do
 		led_tour # la seule boucle du voyant
+		[ ! -e /run/beretos/swap-plus/n ] || /usr/lib/beretos/swap.sh moins
 		m=$(cat $C 2>/dev/null) || { n=0; continue; }
 		if occupe; then n=0; continue; fi
 		n=$((n + 1))

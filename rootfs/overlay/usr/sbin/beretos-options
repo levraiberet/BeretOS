@@ -12,6 +12,7 @@ exe|oui non|oui|programmes Windows lances directement par le noyau
 api|oui non|oui|API Docker sur /run/docker.sock, demarree a la premiere demande
 sante|oui non|oui|verifications de sante des conteneurs (healthcheck)
 base|memoire disque|memoire|base de Podman : memoire = lancements plus rapides, copie sur le disque en 1 a 3 s
+image|disque memoire|disque|programmes du systeme : sur le disque interne (48 Mo de RAM en moins), ou gardes en memoire
 ia|oui lecture non|oui|acces d'une IA par beretos-mcp : complet, lecture seule, aucun
 gov|powersave performance|powersave|processeur : economie et silence, ou frequence maximale
 veille|non MINUTES|non|mise en veille apres ce temps sans activite (bureau coupe, aucun conteneur)

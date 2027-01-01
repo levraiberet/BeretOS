@@ -25,7 +25,9 @@ STUB=${STUB:-/usr/lib/systemd/boot/efi/linuxx64.efi.stub}
 # SANS_MICROCODE=1 : garde le microcode du BIOS, pour une carte que le nouveau fige (Kaby Lake, 0xf6). A eviter ailleurs :
 # le processeur perd ses correctifs de securite.
 [ "${SANS_MICROCODE:-}" = 1 ] && MICROCODE=' dis_ucode_ldr' || MICROCODE=
-CMDLINE=${CMDLINE:-console=ttyS0,115200 console=tty0 panic=10 quiet driver_async_probe=i915,e1000e$MICROCODE}
+# ALLEGE=1 : tables du noyau et tampon DMA reduits (environ 80 Mo de moins sur 16 Go de RAM). A l'essai : pas encore tenu sur une vraie machine.
+[ "${ALLEGE:-}" = 1 ] && ALLEGE=' swiotlb=2048 dhash_entries=262144 ihash_entries=131072 thash_entries=16384 uhash_entries=2048' || ALLEGE=
+CMDLINE=${CMDLINE:-console=ttyS0,115200 console=tty0 panic=10 quiet driver_async_probe=i915,e1000e$ALLEGE$MICROCODE}
 
 die() { echo "make_efi: $*" >&2; exit 1; }
 [ -f "$ROOTFS" ] || die "initramfs absent : $ROOTFS"
