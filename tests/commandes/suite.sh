@@ -53,5 +53,19 @@ ok 2 "unknown option" beretos run --foo x.exe
 ok 2 "the program is missing" beretos run
 ok 2 "is missing" beretos permissions
 ok 0 "" beretos flame memory --output "$T/m.svg"; [ -s "$T/m.svg" ] || { echo "RATE flame graph not written"; R=$((R + 1)); }
+# Tab completion, colors, and the sandbox options
+ok 0 "status" beretos __complete 1 ""
+ok 0 "firewall" beretos __complete 1 fire
+ok 0 "--read-only" beretos __complete 2 run --r
+ok 0 "allow" beretos __complete 2 firewall ""
+ok 1 "Desktop software is not installed" beretos app list
+E=$(printf '\033'); N=$((N + 1))
+! beretos status | grep -q "$E" || { echo "RATE colors in a pipe"; R=$((R + 1)); }
+if command -v script > /dev/null; then
+	N=$((N + 2))
+	script -qec "beretos help" /dev/null | grep -q "$E" || { echo "RATE no color in a terminal"; R=$((R + 1)); }
+	! NO_COLOR=1 script -qec "beretos help" /dev/null | grep -q "$E" || { echo "RATE NO_COLOR ignored"; R=$((R + 1)); }
+fi
+for o in --internet-only --local-only --no-folder --read-only; do ok 2 "the program is missing" beretos run $o; done
 rm -rf "${T:?}"
 echo "$N checks, $R failed"; [ $R = 0 ]

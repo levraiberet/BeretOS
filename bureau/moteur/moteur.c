@@ -131,6 +131,7 @@ const App way_app = {.name = "", .draw = rien};
 pid_t way_pid(const Win *w) { (void)w; return 0; }
 int way_group(const Win *w) { (void)w; return -1; }
 void way_draw_popups(void) {}
+Rect way_opaque(const Win *w) { (void)w; return rect(0, 0, 0, 0); }
 Win *way_popup_win(int x, int y) { (void)x; (void)y; return NULL; }
 bool way_motion(Win *w) { (void)w; return false; }
 bool way_held(void) { return false; }

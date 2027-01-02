@@ -2,8 +2,33 @@
 # beretos : the one command of the system. "beretos help" lists everything, "beretos help <command>" explains one.
 # It only reads its arguments and calls the tools in /usr/sbin ; nothing keeps running.
 . "${BERETOS_COMMON:-/usr/lib/beretos/common.sh}"
-die() { echo "beretos: $*" >&2; exit 1; }
-bad() { echo "beretos: $*" >&2; echo "Try: beretos help $CMD" >&2; exit 2; }
+# Colors: only for a person at a terminal, never in a pipe or a file. NO_COLOR=1 turns them off.
+color_on() { [ -t "$1" ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; }
+error() { if color_on 2; then printf '\033[1;31mberetos:\033[0m %s\n' "$*" >&2; else echo "beretos: $*" >&2; fi; }
+# paint help|status|list : the same text, colored
+paint() {
+	color_on 1 || { cat; return; }
+	awk -v what="$1" 'BEGIN { e = "\033["; z = e "0m"; b = e "1m"; c = e "36m"; g = e "32m"; y = e "33m"; r = e "1;31m"; d = e "2m" }
+	function rest(n) { return substr($0, n + 1) }
+	what == "help" {
+		if (sub(/^Usage: /, "")) { print b "Usage:" z " " c $0 z; next }
+		if (match($0, /^Example: /)) { print b "Example:" z " " g rest(9) z; next }
+		if (match($0, /^       beretos [^ ]+/)) { k = match($0, /    +/); if (k > 7) print c substr($0, 1, k) z rest(k); else print c $0 z; next }
+		if (match($0, /^  +(--)?[^ ]+( [<[][^]>]+[]>])?  /)) { print c substr($0, 1, RLENGTH) z rest(RLENGTH); next }
+		if (/^[A-Z][a-z]+$/) { print b $0 z; next }
+		print; next
+	}
+	what == "status" {
+		l = substr($0, 1, 14); v = rest(14)
+		k = v ~ /^healthy|^set by|^internal disk/ ? g : v ~ /^PROBLEM|^NOT SET/ ? r : v ~ /^memory only|^not set yet|^starting/ ? y : ""
+		print d l z k v (k == "" ? "" : z); next
+	}
+	what == "config" { print c substr($0, 1, 16) z g substr($0, 17, 12) z d substr($0, 29, 35) z rest(63); next }
+	NR == 1 { print b $0 z; next }
+	{ k = match($0, /^[^ ]+( [^ ]+)*/); print c substr($0, 1, RLENGTH) z rest(RLENGTH) }'
+}
+die() { error "$*"; exit 1; }
+bad() { error "$*"; echo "Try: beretos help $CMD" >&2; exit 2; }
 need() { [ -n "${2:-}" ] || bad "$1 is missing"; }
 none() { [ $# = 0 ] || bad "unexpected argument: $1"; }
 number() { case $2 in '' | *[!0-9]*) bad "$1 must be a number, not '$2'" ;; esac; }
@@ -89,6 +114,10 @@ Usage: beretos run [options] <program.exe | package.msi> [arguments]
   --no-sound        no sound
   --no-gamepads     no game controllers
   --no-downloads    hide the Downloads folder
+  --internet-only   public addresses only: not your local network, not this machine
+  --local-only      your local network and this machine only
+  --read-only       the current folder and the files you give cannot be changed
+  --no-folder       hide the current folder
   --inspect         do not run it: say whether it can work, and what is missing
 
 Example: beretos run --no-network setup.exe
@@ -96,9 +125,9 @@ To change a permission for good, see: beretos help permissions
 U
 	;;
 	permissions) cat <<'U'
-Usage: beretos permissions <program.exe> [--network V] [--sound V] [--gamepads V] [--downloads V]
+Usage: beretos permissions <program.exe> [--network V] [--sound V] [--gamepads V] [--downloads V] [--folder V]
 
-V is on, off or auto. Without option, shows the current permissions.
+V is on, off or auto; also internet or local for --network, and read for --folder. Without option, shows the current permissions.
 auto: everything the program uses; the network is cut when the program cannot use it.
 For an installed program, the choice covers every .exe of its folder.
 
@@ -235,7 +264,7 @@ Usage: beretos tools                 a terminal with the software library
 Example: beretos tools python3 script.py
 U
 	;;
-	*) echo "beretos: unknown command '$1'" >&2; help_all >&2; exit 2 ;;
+	*) error "unknown command '$1'"; help_all >&2; exit 2 ;;
 	esac
 }
 
@@ -244,8 +273,8 @@ role() { case $1 in admin) echo admin ;; ai) echo ia ;; read-only) echo lecture 
 color() { swap "$1" "red yellow green cyan blue pink white" "rouge jaune vert cyan bleu rose blanc"; }
 restart() { if [ -n "$1" ]; then echo "Restarting."; reboot; else echo "Ready. Restart to continue: reboot"; fi; }
 
-status() {
-	none "$@"
+status() { none "$@"; status_text | paint status; }
+status_text() {
 	ms=$(cat /run/beretos/boot_ms 2>/dev/null)
 	h=$(cat /run/beretos/health 2>/dev/null || echo starting); case $h in ok*) h=healthy ;; echec*) h="PROBLEM: ${h#*: }" ;; esac
 	c=$(cat /run/beretos/clock 2>/dev/null); case $c in none) c="NOT SET" ;; '') c="not set yet" ;; *) c="set by $c" ;; esac
@@ -268,7 +297,7 @@ status() {
 }
 config() {
 	case ${1:-} in
-	'') settings | while IFS='|' read -r n _ v _ e; do printf '%-15s %-11s %-34s %s\n' "$n" "$(get "$n")" "[$(echo "$v" | tr ' ' '|' | sed 's/auto|off|white.*/auto|off|COLOR/')]" "$e"; done ;;
+	'') settings | while IFS='|' read -r n _ v _ e; do printf '%-15s %-11s %-34s %s\n' "$n" "$(get "$n")" "[$(echo "$v" | tr ' ' '|' | sed 's/auto|off|white.*/auto|off|COLOR/')]" "$e"; done | paint config ;;
 	--profile)
 		case ${2:-} in minimal) p=minimal ;; server) p=serveur ;; ai) p=ia ;; desktop) p=bureau ;; *) bad "profiles: minimal, server, ai, desktop" ;; esac
 		beretos-options profil $p > /dev/null || die "the profile was not applied"
@@ -282,7 +311,7 @@ wifi_() {
 	case $a in
 	list) none "$@"
 		l=$(wifi liste) || die "no Wi-Fi card, or it does not start"; [ -n "$l" ] || { echo "No network found."; return; }
-		echo "$l" | awk -F'\t' 'BEGIN {printf "%-32s %-7s %s\n", "NETWORK", "SIGNAL", ""} { s = $2 ~ /c/ ? "connected" : $2 ~ /k/ ? "saved" : $2 ~ /e/ ? "enterprise (not supported)" : $2 ~ /s/ ? "password" : "open"; n = 2 * ($1 + 100); printf "%-32s %-7s %s\n", $3, (n > 100 ? 100 : n < 0 ? 0 : n) " %", s }' ;;
+		echo "$l" | awk -F'\t' 'BEGIN {printf "%-32s %-7s %s\n", "NETWORK", "SIGNAL", ""} { s = $2 ~ /c/ ? "connected" : $2 ~ /k/ ? "saved" : $2 ~ /e/ ? "enterprise (not supported)" : $2 ~ /s/ ? "password" : "open"; n = 2 * ($1 + 100); printf "%-32s %-7s %s\n", $3, (n > 100 ? 100 : n < 0 ? 0 : n) " %", s }' | paint list ;;
 	status) none "$@"; e=$(wifi etat); [ -n "$e" ] && printf 'Network  %s\nAddress  %s\n' "$(cat /run/beretos/wifi.nom 2>/dev/null)" "$(ip -4 -o addr show dev wlan0 2>/dev/null | awk '{print $4; exit}')" || echo "Wi-Fi is off." ;;
 	connect)
 		need "the name of the network" "${1:-}"; n=$1; shift; WIFI_CLE=
@@ -443,7 +472,8 @@ ai() {
 app() {
 	a=${1:-list}; [ $# = 0 ] || shift
 	case $a in
-	list) none "$@"; exec atelier magasin liste ;;
+	list) none "$@"; l=$(atelier magasin liste) || exit 1
+		echo "$l" | awk -F'\t' 'BEGIN {printf "%-18s %-10s %s\n", "ID", "", "NAME"} {printf "%-18s %-10s %s\n", $1, $2 == "absent" ? "" : "installed", $3}' | paint list ;;
 	install) need "the id" "${1:-}"; exec atelier magasin installer "$1" ;;
 	remove) need "the id" "${1:-}"; exec atelier magasin retirer "$1" ;;
 	update) exec atelier magasin maj "$@" ;;
@@ -452,23 +482,67 @@ app() {
 	esac
 }
 run() {
-	for x in "$@"; do case $x in --no-network | --no-sound | --no-gamepads | --no-downloads | --inspect | --timing) ;; -*) bad "unknown option '$x'" ;; *) exec passerelle "$@" ;; esac; done
+	for x in "$@"; do case $x in --no-network | --no-sound | --no-gamepads | --no-downloads | --no-folder | --read-only | --internet-only | --local-only | --inspect | --timing) ;; -*) bad "unknown option '$x'" ;; *) exec passerelle "$@" ;; esac; done
 	bad "the program is missing"
 }
 permissions() {
 	need "the program" "${1:-}"; p=$1; shift
 	while [ $# -gt 0 ]; do
-		case $1 in --network | --sound | --gamepads | --downloads) ;; *) bad "unknown option '$1'" ;; esac
-		case ${2:-} in on | off | auto) ;; *) bad "$1 on, off or auto" ;; esac
+		case $1 in --network | --sound | --gamepads | --downloads | --folder) ;; *) bad "unknown option '$1'" ;; esac
+		case $1=${2:-} in *=on | *=off | *=auto | --network=internet | --network=local | --folder=read) ;; *) bad "$1 on, off or auto (also --network internet|local, --folder read)" ;; esac
 		passerelle --permission "${1#--}=$2" "$p" || exit 1; shift 2
 	done
-	passerelle --permissions "$p" | awk -F'\t' '$1 == "program" {print $2; next} {printf "  %-11s %-4s %s\n", $1, $3, $2 != "auto" ? "your choice" : $4 == "used" ? "" : $3 == "off" ? "cut: the program does not use it" : "does not seem to use it"}'
+	passerelle --permissions "$p" | awk -F'\t' '$1 == "program" {print $2; next} {printf "  %-11s %-9s %s\n", $1, $2 ~ /internet|local|read/ && $3 == "on" ? $2 : $3, $2 != "auto" ? "your choice" : $4 == "used" ? "" : $3 == "off" ? "cut: the program does not use it" : "does not seem to use it"}'
+}
+
+ALL="status run app wifi update sleep light config desktop disk bios flame access firewall permissions ai tools"
+known() { case " $ALL " in *" $1 "*) ;; *) return 1 ;; esac; }
+# Tab key (/etc/profile.d/beretos-shell.sh): complete_ <position> <words...> prints what fits there, or __files.
+complete_() {
+	n=$1 i=1 cur= c= a= prev= w=; shift
+	for x in "$@"; do
+		if [ $i = "$n" ]; then cur=$x; elif [ $i -lt "$n" ]; then prev=$x; [ $i != 1 ] || c=$x; [ $i != 2 ] || a=$x; fi
+		i=$((i + 1))
+	done
+	if [ "$n" = 1 ]; then w="$ALL help version"
+	else case "$c $a" in
+		"help "*) [ "$n" != 2 ] || w=$ALL ;;
+		"run "*) case $cur in -*) w="--no-network --no-sound --no-gamepads --no-downloads --no-folder --read-only --internet-only --local-only --inspect" ;; *) w=__files ;; esac ;;
+		"permissions "*) case $prev in --network) w="on internet local off auto" ;; --folder) w="on read off auto" ;; --sound | --gamepads | --downloads) w="on off auto" ;; permissions) w=__files ;; *) w="--network --sound --gamepads --downloads --folder" ;; esac ;;
+		"config --profile") w="minimal server ai desktop" ;;
+		"config "*) if [ "$n" = 2 ]; then w="$(settings | cut -d'|' -f1) --profile"; elif [ "$n" = 3 ]; then w=$(settings | grep "^$a|" | cut -d'|' -f3 | sed 's/MINUTES\|0-100//g'); fi ;;
+		"desktop "*) w="on off status" ;;
+		"access add" | "access change") case $prev in --role) w="admin ai read-only $(podman ps --format 'container:{{.Names}}' 2>/dev/null)" ;; --for) w="2h 12h 7d 30d" ;; --key) w=__files ;; *) [ "$n" = 3 ] || w="--role --for --key" ;; esac ;;
+		"access remove") w= ;;
+		"firewall allow" | "firewall close") [ "$n" = 3 ] || w=--from ;;
+		"wifi connect") [ "$n" = 3 ] || w=--password ;;
+		"update try") case $cur in -*) w=--restart ;; *) w=__files ;; esac ;;
+		"update rollback") w=--restart ;;
+		"sleep now") w=--wake-in ;;
+		"light set") if [ "$n" = 3 ]; then w="red yellow green cyan blue pink white"; else w=--always; fi ;;
+		"light brightness") if [ "$prev" = --for ]; then w="watch problem critical"; elif [ "$n" -gt 3 ]; then w=--for; fi ;;
+		"light effect") w="fade blink steady" ;;
+		"disk format") case $cur in -*) w="--erase --secondary" ;; *) w=$(lsblk -dnpo NAME 2>/dev/null) ;; esac ;;
+		"disk label") [ "$n" != 4 ] || w="main secondary" ;;
+		"flame "?*) case $prev in --output | disk) w=__files ;; *) w="--output --seconds --pid" ;; esac ;;
+		"ai start") w="--gpu --public --context --idle" ;;
+		"app install" | "app start" | "app remove" | "app update") w=$(atelier magasin liste 2>/dev/null | awk -F'\t' -v a="$a" '(a == "install") == ($2 == "absent") {print $1}') ;;
+		"tools "*) w=__files ;;
+		*) [ "$n" != 2 ] || case $c in
+			app) w="list install start update remove" ;; wifi) w="list status connect forget off" ;; update) w="status try rollback" ;;
+			sleep) w="now after never status" ;; light) w="set clear auto off brightness effect test" ;; disk) w="list format label install-image" ;;
+			bios) w="list set restore" ;; flame) w="memory disk cpu wakeups" ;; access) w="list add change remove" ;;
+			firewall) w="status on off allow close" ;; ai) w="start status stop logs benchmark key" ;; esac ;;
+		esac; fi
+	[ "$w" != __files ] || { echo __files; return; }
+	for x in $w; do case $x in "$cur"*) echo "$x" ;; esac; done
 }
 
 CMD=${1:-help}; [ $# = 0 ] || shift
-for x in "$@"; do case $x in -h | --help) help_one "$CMD"; exit 0 ;; *) break ;; esac; done
+[ "$CMD" = __complete ] || for x in "$@"; do case $x in -h | --help) known "$CMD" || help_one "$CMD"; help_one "$CMD" | paint help; exit 0 ;; *) break ;; esac; done
 case $CMD in
-help | -h | --help) if [ -n "${1:-}" ]; then help_one "$1"; else help_all; fi ;;
+help | -h | --help) if [ -z "${1:-}" ]; then help_all | paint help; elif known "$1"; then help_one "$1" | paint help; else help_one "$1"; fi ;;
+__complete) complete_ "$@" ;;
 version | --version) cat /etc/beretos-version ;;
 status | config | firewall | access | update | light | desktop | disk | bios | flame | ai | app | run | permissions) "$CMD" "$@" ;;
 wifi | sleep) "${CMD}_" "$@" ;;

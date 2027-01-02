@@ -73,6 +73,7 @@ for i in range(120): c.move(700 + i * 4, 224 + i); c.run(0.008)
 c.btn(0); c.run(0.1)
 print(f"deplacement de fenetre : {c.frames - f0} images en {time.time() - t0:.2f} s, {(len(c.log) - l0) / max(1, c.frames - f0) / 1e3:.0f} Ko par image")
 c.click(1087, 1056); c.run(0.5)
+c.key(29, 1); c.key(16); c.key(29, 0); c.key(14)  # le texte du passage precedent
 for k in (48, 24, 49, 36): c.key(k)
 c.run(0.3)
 c.key(29, 1); c.key(30, 0); c.key(16); c.key(46); c.key(29, 0); c.run(0.3)
@@ -97,7 +98,7 @@ last = [d for t, d in c.seen if t == "T"]
 check("Ctrl et Maj relaches apres la coupure", bool(last) and last[-1].endswith(b"b"))
 d = Client(); d.run(0.3); check("un deuxieme PC prend la main", d.frames >= 1 and not c.run(0.3))
 x = Client(); x.run(0.2); x.p.stdin.write(b"k\xff\xff\xff\xff"); x.p.stdin.flush(); x.run(0.2); check("message invalide : client ecarte, bureau intact", p.poll() is None)
-z = Client(); z.send("s", struct.pack("<HH", 1536, 864)); z.run(0.5); z.send("s", struct.pack("<HH", 1700, 1000)); z.run(0.5)
+z = Client(); z.send("s", struct.pack("<HH", 1536, 864)); z.run(1.5); z.send("s", struct.pack("<HH", 1700, 1000)); z.run(1.5)
 check("bureau a la taille de la fenetre du PC", [d for t, d in z.seen if t == "S"][-1] == struct.pack("<HH", 1700, 1000))
 # le son : source factice, PC d'abord muet (ancienne version), puis pret
 def cpu(): t = open(f"/proc/{p.pid}/stat").read().split(); return int(t[13]) + int(t[14])

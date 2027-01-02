@@ -38,7 +38,7 @@ for bits in $ARCHS; do
 	rm -rf -- "${D:?}"
 	mkdir -p "$D" "$SDK/tmp"
 	cp -r "$HERE"/*.c "$HERE"/*.h "$HERE"/preload "$HERE"/tls "$HERE"/outils "$D/"
-	cp "$HERE/../bureau/gfx.c" "$HERE/../bureau/bureau.h" "$D/"
+	cp "$HERE"/../bureau/gfx.c "$HERE"/../bureau/gfx_boucles.[ch] "$HERE/../bureau/bureau.h" "$D/"
 	cp "$HERE/make.sh" "$D/"
 	unshare -Ur --map-root-user env MARCH="${MARCH:-skylake}" VARIANTE="${VARIANTE:-}" chroot "$SDK" /bin/sh "/passerelle${ESPACE:+-$ESPACE}/make.sh"
 	cp "$D/passerelle" "$OUT/$NOM"

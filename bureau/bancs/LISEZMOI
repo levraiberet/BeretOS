@@ -1,0 +1,8 @@
+Bancs du dessin, sur le PC de compilation ou sur la machine. Voir l'en-tete de banc.c.
+  ESPACE=x sh bureau/build.sh && ESPACE=x OUT=/tmp/r sh bureau/bancs/build.sh        temps, pixels, empreintes
+  ... VARIANTE=profil BANC_PROFIL=1 ... ; sh bureau/bancs/parts.sh /tmp/r           part de chaque fonction
+  ... BANC_IMAGES=1 ...                                                             captures
+  ... VARIANTE=asan ...                                                             adresses et comportements indefinis
+Avant / apres : les fichiers <scenario>.h (une empreinte par image) doivent etre identiques.
+Sur la machine, /data et /tmp de cote (rien n'y est ecrit pour de vrai) :
+  unshare -m sh -c 'mount -t tmpfs t /data; mount -t tmpfs t /tmp; BUREAU_DATA=/usr/share/beretos BUREAU_WL=/tmp/w XDG_RUNTIME_DIR=/tmp WAYLAND_DISPLAY=/tmp/w BUREAU_ICONES=/tmp/i ./banc /tmp'

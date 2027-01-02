@@ -17,7 +17,7 @@ ln -sf firefox-esr "$R/usr/bin/firefox"
 mkdir -p "$R/usr/lib/firefox-esr/distribution/extensions" "$R/data" "$R/run" "$R/mnt/ancien" "$R/mnt/bulk"
 cp -r "$D/racine/." "$R/"
 chmod 755 "$R"/usr/local/bin/*
-for c in podman docker docker-compose podman-compose beretos-info beretos-disk wifi atelier reboot poweroff halt; do ln -sf hote "$R/usr/local/bin/$c"; done
+for c in podman docker docker-compose podman-compose beretos beretos-info beretos-disk wifi atelier reboot poweroff halt; do ln -sf hote "$R/usr/local/bin/$c"; done
 grep -q beretos "$R/etc/vim/vimrc" || echo 'source /etc/vim/vimrc.beretos' >> "$R/etc/vim/vimrc"
 grep -q '^beret:' "$R/etc/passwd" || { echo 'beret:x:1000:1000:beret:/data/firefox:/bin/sh' >> "$R/etc/passwd"; echo 'beret:x:1000:' >> "$R/etc/group"; }
 # Firefox en francais : module officiel de la meme version, empreinte publiee par Mozilla.

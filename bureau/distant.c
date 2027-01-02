@@ -6,6 +6,7 @@
 // Vers le client : [type u8][longueur u32][donnees]. S taille, M deplacement, R zone exacte, J zone JPEG, F fin d'image, C curseur, T presse-papiers,
 // A son (PCM 48 kHz stereo 16 bits), glisse entre deux messages d'image pour ne pas les attendre.
 // Depuis le client, meme forme : s taille voulue, m souris, b bouton, w molette, f molette fine, k touche, a image recue, t presse-papiers, p pret a jouer le son.
+#include "gfx_boucles.h"
 #include "wm_int.h"
 #include "gpu.h"
 #include "son.h"
@@ -186,12 +187,7 @@ static bool by_gpu(Rect r) {
 static Rect tile_rect(int x, int y, int w, int h) { return intersect(rect(x * TL, y * TL, w * TL, h * TL), rect(0, 0, W, H)); }
 static void lossy(struct Tile *t, bool on) { nlossy += on - t->lossy; t->lossy = on; }
 static uint64_t row_hash(int col, int y) { // la ligne y de la colonne de carres col, telle qu'a l'ecran
-	int n = imin(TL, W - col * TL);
-	const uint32_t *p = screen_px + (size_t)y * W + col * TL;
-	uint64_t h = 1469598103934665603ull, v;
-	for (int i = 0; i + 1 < n; i += 2) { memcpy(&v, p + i, 8); h = (h ^ v) * 0x9e3779b97f4a7c15ull; h ^= h >> 29; }
-	if (n & 1) { h = (h ^ p[n - 1]) * 0x9e3779b97f4a7c15ull; h ^= h >> 29; }
-	return h;
+	return b_empreinte(screen_px + (size_t)y * W + col * TL, imin(TL, W - col * TL));
 }
 static bool tile_note(int col, Rect c) { // note les empreintes du carre ; vrai si quelque chose a change
 	bool diff = false;

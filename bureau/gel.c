@@ -74,6 +74,12 @@ static const char *app_name(const char *const argv[]) { // NULL : une commande, 
 	if (strcmp(argv[1], "magasin")) return argv[1];
 	return argv[2] && !strcmp(argv[2], "lancer") && argv[3] ? argv[3] : NULL;
 }
+// Une messagerie figee perd sa connexion : plus de notifications, et tout se recharge au retour.
+static bool messaging(const char *name) {
+	static const char *const list[] = {"discord", "slack", "telegram", "signal", "element", "teams", "whatsapp", "thunderbird"};
+	for (size_t i = 0; i < sizeof list / sizeof *list; i++) if (strcasestr(name, list[i])) return true;
+	return false;
+}
 void gel_job_launch(const char *const argv[]) {
 	if (strstr(argv[0], "reboot") || strstr(argv[0], "poweroff")) gel_thaw_all(); // un groupe fige n'entend pas SIGTERM
 	const char *n = app_name(argv);
@@ -285,7 +291,7 @@ void gel_end(void) {
 	for (int i = 0; i < MAXG; i++) {
 		struct G *a = &g[i];
 		if (!a->used) continue;
-		if (!gel_on || a->visible || a->keep || !a->nwin) {
+		if (!gel_on || a->visible || a->keep || !a->nwin || messaging(a->name)) {
 			freeze(a, false);
 			a->since = t; a->known = false;
 		} else if (!a->frozen && t - a->seen >= SAMPLE) {
@@ -321,6 +327,6 @@ void gel_end(void) {
 }
 int gel_timeout(void) {
 	if (!gel_on) return -1;
-	for (int i = 0; i < MAXG; i++) if (g[i].used && g[i].nwin && !g[i].visible && !g[i].keep && !g[i].frozen) return SAMPLE * 1000;
+	for (int i = 0; i < MAXG; i++) if (g[i].used && g[i].nwin && !g[i].visible && !g[i].keep && !g[i].frozen && !messaging(g[i].name)) return SAMPLE * 1000;
 	return -1;
 }

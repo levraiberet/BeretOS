@@ -253,7 +253,8 @@ static void op(struct wl_display *dpy) {
 // Mode « fixe » : une fenetre sage, pour les essais du gel. copie : prend le presse-papiers ; calcule, ecrit, reseau : travaille.
 static int alive_ = 1;
 static void f_close(void *d, struct xdg_toplevel *t) { (void)d; (void)t; alive_ = 0; }
-static void f_conf(void *d, struct xdg_surface *x, uint32_t n) { (void)d; xdg_surface_ack_configure(x, n); }
+static int nconf;
+static void f_conf(void *d, struct xdg_surface *x, uint32_t n) { (void)d; nconf++; xdg_surface_ack_configure(x, n); }
 static void f_size(void *d, struct xdg_toplevel *t, int w, int h, struct wl_array *a) { (void)d; (void)t; (void)a; (void)w; (void)h; }
 static int copie;
 static void f_key(void *d, struct wl_keyboard *k, uint32_t n, struct wl_surface *s, struct wl_array *a) {
@@ -344,6 +345,20 @@ static int fixe(struct wl_display *dpy, const char *mode) {
 		int in = accept(ls, NULL, NULL);
 		if (!fork()) { char b[4096]; while (read(in, b, sizeof b) > 0) {} _exit(0); }
 		close(in);
+	}
+	if (!strcmp(mode, "cache")) { // se cache puis revient, comme Discord : une configuration est due a chaque retour
+		for (int i = 0; i < 5; i++) {
+			wl_display_roundtrip(dpy); usleep(100000); wl_display_roundtrip(dpy);
+			wl_surface_attach(s, NULL, 0, 0); wl_surface_commit(s);
+			wl_display_roundtrip(dpy);
+			nconf = 0;
+			wl_surface_commit(s);
+			for (int k = 0; k < 20 && !nconf; k++) { wl_display_roundtrip(dpy); usleep(50000); }
+			if (!nconf) { puts("cache : jamais reconfiguree"); return 1; }
+			wl_surface_attach(s, buffer(500, 400), 0, 0); wl_surface_commit(s);
+		}
+		if (wl_display_roundtrip(dpy) < 0) return 1;
+		puts("cache : revenue 5 fois"); fflush(stdout);
 	}
 	if (!strcmp(mode, "cadence")) return cadence(dpy, s);
 	if (!strcmp(mode, "glisse")) {

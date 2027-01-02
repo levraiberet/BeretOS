@@ -429,8 +429,9 @@ static void wall_around(Rect area) {
 	int n = 1;
 	for (int k = 0; k < nopen; k++) {
 		Win *w = order[k];
-		if (w->min || w->bare || w == rise.w) continue;
-		Rect core = w->max ? w->r : inset(w->r, RADIUS);
+		if (w->min || w == rise.w) continue;
+		// sans cadre (Firefox...), seul ce que la surface declare opaque, et qui est donc recopie tel quel, cache le fond
+		Rect core = w->bare ? way_opaque(w) : w->max ? w->r : inset(w->r, RADIUS);
 		for (int i = n - 1; i >= 0; i--) {
 			Rect p = piece[i], c = intersect(p, core);
 			if (empty(c) || n + 3 > 48) continue;

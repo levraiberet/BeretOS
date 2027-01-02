@@ -7,6 +7,9 @@ graine, tours = int(os.environ.get("GRAINE", "1")), int(os.environ.get("TOURS", 
 p = subprocess.Popen(["/src/beretos-bureau", "--essai"], env=env, stderr=open("/essai/bureau.log", "w"))
 import atexit; atexit.register(p.kill)
 time.sleep(1)
+for _ in range(100):  # avec ASan, le demarrage peut durer plus d'une seconde
+    if os.path.exists("/essai/ecran"): break
+    time.sleep(0.1)
 ctl = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
 ctl.connect("/essai/s")
 R = random.Random(graine)

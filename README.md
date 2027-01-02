@@ -8,7 +8,7 @@ A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory,
 
 ## One command
 
-Everything is done with `beretos`. `beretos help` lists the commands, `beretos help <command>` explains one.
+Everything is done with `beretos`. Type it in the Terminal app of the desktop, or over SSH from another computer (`ssh root@<address>`): it is the same command. `beretos help` lists the commands, `beretos help <command>` explains one, and Tab completes commands, options and names. Output is colored in a terminal and plain in a pipe; set `NO_COLOR=1` to turn colors off.
 
 ```sh
 beretos status                                                  # health, network, storage, temperatures
@@ -17,6 +17,7 @@ beretos config --profile minimal                                # or: server, ai
 beretos config exe off                                          # one setting
 beretos wifi connect "My network" --password                    # asks for the password
 beretos run --no-network tool.exe                               # a Windows program, without the network
+beretos run --internet-only --read-only tool.exe                # the Internet but not your local network, files read-only
 beretos access add alice --role container:web --for 7d --key alice.pub
 beretos firewall allow 8080 --from 192.168.0.0/16
 ```
@@ -47,7 +48,7 @@ beretos ai start Qwen/Qwen3-0.6B-GGUF:Q8_0
 
 **System services without full rights.** Wi-Fi and DHCP run under their own account with three capabilities; the clock and the log keep at most one. Landlock and seccomp take away the rest: none of them can read your data or stop another process. Everything is dropped once, before the service starts (`conteneurs/borne.c`).
 
-**Windows programs get only what they use.** Before starting one, passerelle looks at what it asks for and cuts the network, sound, 3D or the right to start other programs when it has no use for them. Each permission can be changed in Settings or with `beretos permissions`.
+**Windows programs get only what they use.** Before starting one, passerelle looks at what it asks for and cuts the network, sound, 3D or the right to start other programs when it has no use for them. Each permission can be changed in Settings or with `beretos permissions`. A program can be given the Internet without your local network, or your folder without the right to change it.
 
 **BIOS settings from the running system.** `beretos bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
 
@@ -114,7 +115,7 @@ Tried successfully: 7-Zip, PuTTY, SQLite, ripgrep, jq, curl, and NSIS and Inno S
 - SSH accepts keys only. The general image contains none.
 - **The local screen opens a root terminal without a password**: physical access is full access.
 - An AI connected with `beretos-mcp` has root rights unless you restrict it: `beretos config ai-access read-only`, or the `read-only` role of `beretos access` on its SSH key. The option is a guard rail, not a barrier, for whoever has an unrestricted key.
-- Windows programs have no privileges. A program that uses the network can reach all of it, unless you turn that permission off.
+- Windows programs have no privileges. A program that uses the network can reach all of it, unless you choose `--internet-only`, `--local-only` or `--no-network`.
 - The desktop itself still runs as root.
 - After a power cut, a container created in the last three seconds may be forgotten. Volumes are not affected.
 

@@ -55,6 +55,7 @@ int way_fd(void);
 void way_handle(void);
 void way_sync(void);
 void way_draw_popups(void);
+Rect way_opaque(const Win *w); // ecran : la partie de la fenetre que sa surface recouvre entierement
 Win *way_popup_win(int x, int y);
 bool way_motion(Win *w);
 bool way_held(void);

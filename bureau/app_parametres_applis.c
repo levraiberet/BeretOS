@@ -149,7 +149,7 @@ static const App *shortcut_of(const char *name) { // le raccourci du menu qui po
 	return NULL;
 }
 // --- permissions d'un programme Windows : la passerelle les garde, les deduit et les applique (passerelle --permissions) ---
-static const struct { const char *nom, *titre; } droit[] = {{"network", "Réseau et Internet"}, {"sound", "Son"}, {"gamepads", "Manettes de jeu"}, {"downloads", "Dossier Téléchargements"}};
+static const struct { const char *nom, *titre; } droit[] = {{"network", "Réseau et Internet"}, {"sound", "Son"}, {"gamepads", "Manettes de jeu"}, {"downloads", "Dossier Téléchargements"}, {"folder", "Dossier d'où il est lancé"}};
 enum { NDROITS = sizeof droit / sizeof *droit };
 static struct { char lnk[600]; bool lu, rate, oui[NDROITS], choisi[NDROITS], sert[NDROITS]; int tour; } permis; // le programme deplie
 static void droits_lus(char *out, int status, int tour) {
@@ -157,10 +157,10 @@ static void droits_lus(char *out, int status, int tour) {
 	permis.rate = status != 0;
 	permis.lu = true;
 	for (int i = 0; i < NDROITS; i++) {
-		char cle[32], choix[8], effet[8], sert[12];
+		char cle[32], choix[16], effet[8], sert[12];
 		snprintf(cle, sizeof cle, "\n%s\t", droit[i].nom);
 		const char *l = strstr(out, cle);
-		if (!l || sscanf(l + strlen(cle), "%7s %7s %11s", choix, effet, sert) != 3) { permis.rate = true; continue; }
+		if (!l || sscanf(l + strlen(cle), "%15s %7s %11s", choix, effet, sert) != 3) { permis.rate = true; continue; }
 		permis.choisi[i] = strcmp(choix, "auto");
 		permis.oui[i] = !strcmp(effet, "on");
 		permis.sert[i] = !strcmp(sert, "used");

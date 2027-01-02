@@ -6,7 +6,7 @@ L=/data/logiciels/logiciels.sqsh R=/atelier
 T=
 [ "$1" = --terminal ] && { T=1; shift; } # le terminal s'ouvre toujours, meme sans SSD
 absents() { [ -n "$T" ] && exec bash -l; echo "$1" >&2; exit 3; }
-[ -s $L ] || absents "Logiciels absents du SSD ($L)."
+[ -s $L ] || absents "Desktop software is not installed on the internal disk ($L)."
 
 prepare() {
 	b=/run/beretos/logiciels
@@ -21,12 +21,15 @@ prepare() {
 	# hosts : sans le nom de la machine, Firefox attendait 10 s un serveur de noms au lancement.
 	for f in resolv.conf hosts; do touch $R/etc/$f; mount --bind /etc/$f $R/etc/$f || return; done
 	[ -s $R/etc/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > $R/etc/machine-id
+	# La commande du systeme, ses couleurs et la touche Tab aussi dans le terminal du bureau, meme avec d'anciens logiciels.
+	ln -sf hote $R/usr/local/bin/beretos
+	cmp -s /etc/profile.d/beretos-shell.sh $R/etc/profile.d/beretos-shell.sh || cp /etc/profile.d/beretos-shell.sh $R/etc/profile.d/
 	touch /run/beretos/atelier.pret
 }
 if [ ! -e /run/beretos/atelier.pret ]; then
 	exec 9> /run/beretos/atelier.verrou
 	flock 9
-	[ -e /run/beretos/atelier.pret ] || prepare || absents "Logiciels du SSD illisibles."
+	[ -e /run/beretos/atelier.pret ] || prepare || absents "Desktop software on the internal disk cannot be read."
 	exec 9>&-
 fi
 export DOSSIER=$PWD

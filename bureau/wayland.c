@@ -3,6 +3,7 @@
 #include "acces.h"
 #include "wm_int.h"
 #include "dmabuf.h"
+#include "gfx_boucles.h"
 #include "gel.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -21,6 +22,7 @@
 #include "presse_fichiers.h"
 
 #define DMG 4
+#define VUS (DMG + 4) // zones apres comparaison (wm_damage en garde 8)
 typedef struct { int w, h; Rect a; int anchor, gravity, ox, oy, fix; } Pos;
 typedef struct Surf Surf;
 struct Surf {
@@ -150,6 +152,15 @@ static void draw_tree(Surf *s) {
 		}
 	}
 	wl_list_for_each(c, &s->subs, sublink) if (!c->below) draw_tree(c);
+}
+Rect way_opaque(const Win *w) {
+	Surf *s = w->ext;
+	int x, y;
+	if (!s || !s->px || !origin(s, &x, &y)) return rect(0, 0, 0, 0);
+	Rect o = rect(0, 0, s->w, s->h);
+	if (s->alpha) o = intersect(s->opaque, o);
+	o.x += x; o.y += y;
+	return intersect(o, w->r);
 }
 static void draw(Win *w, Rect r) {
 	Surf *s = w->ext;
@@ -387,10 +398,31 @@ static void unmap(Surf *s) {
 	if (kf == s) { kf = NULL; memset(keydown, 0, sizeof keydown); }
 }
 static void place_popup(Surf *s);
+// Beaucoup d'applications (Discord, tout ce qui passe par Vulkan) declarent toute la fenetre changee a chaque image. La
+// recopie compare : seules les zones vraiment differentes sont recomposees puis envoyees a l'ecran distant. Le rectangle est
+// coupe en bandes, pour que deux animations eloignees n'entrainent pas tout ce qu'il y a entre elles.
+static int recopie(Surf *s, const uint8_t *p, int st, Rect d, Rect *out, int max) {
+	int n = 0, pas = imax(32, (d.h + max - 1) / max);
+	for (int y0 = d.y; y0 < d.y + d.h; y0 += pas) {
+		int y1 = imin(y0 + pas, d.y + d.h), haut = -1, bas = 0, x0 = d.w, x1 = 0;
+		for (int y = y0; y < y1; y++) {
+			int a, b;
+			b_recopie(s->px + (size_t)y * s->w + d.x, (const uint32_t *)(p + (size_t)y * st) + d.x, d.w, &a, &b);
+			if (!b) continue;
+			if (haut < 0) haut = y;
+			bas = y + 1; x0 = imin(x0, a); x1 = imax(x1, b);
+		}
+		if (haut < 0) continue;
+		Rect r = rect(d.x + x0, haut, x1 - x0, bas - haut);
+		if (n && out[n - 1].y + out[n - 1].h == r.y && abs(out[n - 1].x - r.x) <= 64 && abs(out[n - 1].x + out[n - 1].w - r.x - r.w) <= 64) out[n - 1] = unite(out[n - 1], r);
+		else out[n++] = r;
+	}
+	return n;
+}
 static void s_commit(struct wl_client *c, struct wl_resource *r) {
 	(void)c;
 	Surf *s = wl_resource_get_user_data(r);
-	Rect old = bounds(s), dmg[DMG];
+	Rect old = bounds(s), dmg[VUS];
 	int nd = s->npd;
 	memcpy(dmg, s->pdmg, nd * sizeof *dmg);
 	s->npd = 0;
@@ -414,9 +446,15 @@ static void s_commit(struct wl_client *c, struct wl_resource *r) {
 			s->alpha = im.alpha;
 			if (b) { wl_shm_buffer_begin_access(b); im.p = wl_shm_buffer_get_data(b); }
 			const uint8_t *p = im.p;
-			for (int i = 0; i < nd; i++) {
+			int n0 = nd;
+			for (int i = 0; i < n0; i++) {
 				Rect d = dmg[i] = intersect(dmg[i], rect(0, 0, w, h));
 				if (empty(d)) continue;
+				if (!grew && d.w * d.h >= 128 * 128 && (VUS - nd) / (n0 - i) > 0) {
+					dmg[i] = rect(0, 0, 0, 0);
+					nd += recopie(s, p, st, d, dmg + nd, (VUS - nd) / (n0 - i));
+					continue;
+				}
 				if (d.w == w && st == w * 4) memcpy(s->px + (size_t)d.y * w, p + (size_t)d.y * st, (size_t)w * d.h * 4);
 				else for (int y = d.y; y < d.y + d.h; y++) memcpy(s->px + (size_t)y * w + d.x, p + (size_t)y * st + d.x * 4, d.w * 4);
 			}
@@ -442,7 +480,7 @@ static void s_commit(struct wl_client *c, struct wl_resource *r) {
 			bool first = !s->child;
 			wl_list_for_each(o, &surfs, link) if (o != s && o->win && wl_resource_get_client(o->res) == wl_resource_get_client(s->res)) first = false;
 			// Les fenetres X (formulaires .NET) gardent leur taille.
-			if (first && !satellite(wl_resource_get_client(s->res))) { s->cw = imin(1280, W - 80); s->ch = imin(800, H - BAR - 60); }
+			if (first && !s->cw && !satellite(wl_resource_get_client(s->res))) { s->cw = imin(1280, W - 80); s->ch = imin(800, H - BAR - 60); }
 			configure(s);
 		}
 	}
@@ -454,7 +492,14 @@ static void s_commit(struct wl_client *c, struct wl_resource *r) {
 		if (s->child && satellite(wl_resource_get_client(s->res))) s->win->fixed = true; // boite d'un programme .NET : seulement « fermer », comme sous Windows
 		if (s->want_max) wm_ext_state(s->win, X_MAX);
 		if (s->want_full) wm_ext_state(s->win, X_FULL);
-	} else if (s->win && !s->px) unmap(s);
+	} else if (s->win && !s->px) {
+		// Fenetre cachee mais gardee (Discord ferme, qui reste en arriere-plan). Pour revenir, l'application attend une
+		// nouvelle configuration : sans elle, elle ne se remontrait jamais. Elle retrouve sa taille, ou son agrandissement.
+		unmap(s);
+		s->configured = false; s->act = false;
+		if (s->max || s->full) s->cw = s->ch = 0;
+		s->want_max = s->max; s->want_full = s->full; s->max = s->full = false;
+	}
 	else if (s->win && s->acked == s->serial && !s->max && !s->full && !s->win->max && !wm_resizing(s->win)) { // l'application a choisi une autre taille
 		Rect g = geo(s), k = wm_content(s->win);
 		if ((g.w != k.w || g.h != k.h) && s->cw == k.w && s->ch == k.h) { wm_ext_size(s->win, g.w, g.h); s->cw = g.w; s->ch = g.h; }

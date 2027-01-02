@@ -42,9 +42,29 @@ static Menu menu;
 static bool finding, missed; // barre de recherche ouverte ; rien trouve
 static char needle[128];
 
-static int on_damage(VTermRect r, void *u) { (void)r; if (ntab && u == tab[act]) wm_damage_app(&app_terminal); return 1; }
-static int on_cursor(VTermPos p, VTermPos o, int vis, void *u) { (void)o; (void)vis; ((Tab *)u)->cursor = p; wm_damage_app(&app_terminal); return 1; }
-static int on_prop(VTermProp p, VTermValue *v, void *u) { if (p == VTERM_PROP_CURSORVISIBLE) ((Tab *)u)->cursor_on = v->boolean; return 1; }
+static Rect screen_rect(Rect r) { return rect(r.x, r.y + BARH, r.w, r.h - BARH); }
+// Seules les lignes r0 a r1 - 1 de l'ecran ont change : inutile de refaire toute la fenetre. Une ligne de marge de
+// chaque cote (un accent ou un emoji peut depasser de sa case). Historique, selection, recherche, menu ou question
+// affiches : la fenetre entiere, comme avant.
+static void damage_rows(int r0, int r1) {
+	Tab *t = tab[act];
+	if (!wm_visible(&app_terminal)) return;
+	if (t->view || t->sa != t->sb || finding || menu.on || ask.on) { wm_damage_app(&app_terminal); return; }
+	Win *w = wm_win(&app_terminal);
+	wm_damage(rect(w->r.x, screen_rect(wm_content(w)).y + PAD + (r0 - 1) * CH, w->r.w, (r1 - r0 + 2) * CH));
+}
+static int on_damage(VTermRect r, void *u) { if (ntab && u == tab[act]) damage_rows(r.start_row, r.end_row); return 1; }
+static int on_cursor(VTermPos p, VTermPos o, int vis, void *u) {
+	(void)vis;
+	((Tab *)u)->cursor = p;
+	if (ntab && u == tab[act]) { damage_rows(o.row, o.row + 1); damage_rows(p.row, p.row + 1); }
+	return 1;
+}
+static int on_prop(VTermProp p, VTermValue *v, void *u) {
+	Tab *t = u;
+	if (p == VTERM_PROP_CURSORVISIBLE) { t->cursor_on = v->boolean; if (ntab && t == tab[act]) damage_rows(t->cursor.row, t->cursor.row + 1); }
+	return 1;
+}
 static int on_push(int n, const VTermScreenCell *c, void *u) {
 	Tab *t = u;
 	int h = t->head;
@@ -266,7 +286,6 @@ static void draw_find(Rect r) {
 	icon(I_DOWN, dn.x + 15, dn.y + 15, 18, T.text);
 	ui_icon_button(rect(b.x + b.w - 36, b.y + 7, 30, 30), I_CLOSE, true, Z_FCLOSE, 0);
 }
-static Rect screen_rect(Rect r) { return rect(r.x, r.y + BARH, r.w, r.h - BARH); }
 static void draw_tabs(Rect r) {
 	fill(rect(r.x, r.y, r.w, BARH), T.surface);
 	int tw = imin(200, (r.w - 92) / imax(1, ntab)), x = r.x + 8;
@@ -295,8 +314,11 @@ static void draw(Win *w, Rect r) {
 	Tab *t = tab[act];
 	Rect s = screen_rect(r);
 	long lo = t->sa < t->sb ? t->sa : t->sb, hi = t->sa < t->sb ? t->sb : t->sa;
+	Rect clipped = gfx_clip(rect(-99999, -99999, 199999, 199999)); // la zone redessinee, sans la changer
+	gfx_unclip(clipped);
 	for (int y = 0; y < rows; y++) {
-		int hl = y - t->view;
+		int top = s.y + PAD + y * CH, hl = y - t->view;
+		if (top + 2 * CH <= clipped.y || top - CH >= clipped.y + clipped.h) continue; // rien d'elle n'y parviendrait
 		char plain[512];
 		line_text(t, hl, plain, sizeof plain);
 		for (int at = 0, ln; (at = link_at(plain, at, &ln)) >= 0; at += ln) // liens : Ctrl+clic les ouvre

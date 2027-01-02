@@ -8,7 +8,7 @@ Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini P
 
 ## Une seule commande
 
-Tout se fait avec `beretos` (en anglais). `beretos help` montre la liste, `beretos help <commande>` explique.
+Tout se fait avec `beretos` (en anglais). Tapez-la dans l'application Terminal du bureau, ou par SSH depuis un autre ordinateur (`ssh root@<adresse>`) : c'est la même commande. `beretos help` montre la liste, `beretos help <commande>` explique, et la touche Tab complète les commandes, les options et les noms. L'affichage est en couleur dans un terminal, sans couleur dans un tube ; `NO_COLOR=1` les coupe.
 
 ```sh
 beretos status                                                  # santé, réseau, stockage, températures
@@ -16,6 +16,7 @@ beretos config                                                  # tous les régl
 beretos config --profile minimal                                # ou server, ai, desktop
 beretos wifi connect "Mon réseau" --password                    # demande la clé
 beretos run --no-network outil.exe                              # un programme Windows, sans réseau
+beretos run --internet-only --read-only outil.exe               # Internet mais pas le réseau local, fichiers en lecture seule
 beretos access add alice --role container:web --for 7d --key alice.pub
 ```
 

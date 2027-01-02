@@ -149,6 +149,7 @@ int main(int argc, char **argv) {
 	if (argc > 1 && !strcmp(argv[1], "--pont")) return distant_bridge(false);
 	if (argc > 1 && !strcmp(argv[1], "--direct")) return distant_bridge(true);
 	bool headless = argc > 1 && !strcmp(argv[1], "--essai");
+	if (argc > 1 && !headless) { fprintf(stderr, "beretos-bureau: unknown option %s\n", argv[1]); return 2; } // un second bureau prendrait les prises du premier
 	const char *dir = getenv("BUREAU_DATA") ?: "/usr/share/beretos";
 	signal(SIGPIPE, SIG_IGN);
 	signal(SIGTERM, on_signal);
