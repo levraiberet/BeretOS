@@ -52,6 +52,8 @@ ok 2 "the name of the network is missing" beretos wifi connect
 ok 2 "unknown option" beretos run --foo x.exe
 ok 2 "the program is missing" beretos run
 ok 2 "is missing" beretos permissions
+ok 0 "memory used" beretos flame; ! beretos flame | grep -q "$(printf '\033')" || { echo "RATE colors in a pipe"; R=$((R + 1)); }
+ok 0 "on" beretos config suggestions; ok 0 "suggestions = off" beretos config suggestions off; ok 0 "suggestions = on" beretos config suggestions on
 ok 0 "" beretos flame memory --output "$T/m.svg"; [ -s "$T/m.svg" ] || { echo "RATE flame graph not written"; R=$((R + 1)); }
 # Tab completion, colors, and the sandbox options
 ok 0 "status" beretos __complete 1 ""
@@ -64,6 +66,7 @@ E=$(printf '\033'); N=$((N + 1))
 if command -v script > /dev/null; then
 	N=$((N + 2))
 	script -qec "beretos help" /dev/null | grep -q "$E" || { echo "RATE no color in a terminal"; R=$((R + 1)); }
+	script -qec "beretos flame" /dev/null | grep -q "48;2;" || { echo "RATE no graph in a terminal"; R=$((R + 1)); }
 	! NO_COLOR=1 script -qec "beretos help" /dev/null | grep -q "$E" || { echo "RATE NO_COLOR ignored"; R=$((R + 1)); }
 fi
 for o in --internet-only --local-only --no-folder --read-only; do ok 2 "the program is missing" beretos run $o; done

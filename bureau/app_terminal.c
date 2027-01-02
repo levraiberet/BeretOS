@@ -2,6 +2,7 @@
 // dans son pseudo-terminal, affiche par libvterm, avec 2000 lignes d'historique.
 #include "app_commun.h"
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pty.h>
@@ -13,12 +14,12 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 enum { Z_TAB = 1, Z_SHUT, Z_NEW, Z_ASK, Z_DROP, Z_MENU, Z_FIND, Z_FPREV, Z_FNEXT, Z_FCLOSE };
-enum { T_NEW = 1, T_COPY, T_PASTE, T_ALL, T_FIND, T_CLEAR, T_IN, T_OUT, T_RESET, T_CLOSE };
+enum { T_NEW = 1, T_COPY, T_PASTE, T_ALL, T_FIND, T_CLEAR, T_IN, T_OUT, T_RESET, T_CLOSE, T_SUGG };
 static int fs = 15; // taille du texte : Ctrl + / - / 0, Ctrl+molette
 #define FS fs
 #define CW ((fs * 3 + 2) / 5)
 #define CH (fs * 4 / 3)
-#define PAD 8
+#define PAD 10
 #define BACK 2000
 #define TABS 8
 #define BARH 34
@@ -31,6 +32,8 @@ typedef struct {
 	bool cursor_on;
 	long sa, sb; // selection, en cellules depuis le haut de l'ecran (negatif : historique) ; egales : aucune
 	bool keep, done; // programme lance directement : l'onglet reste lisible apres sa fin
+	int prow, pcol;   // fin de l'invite, la ou commence la saisie ; prow < 0 : pas a l'invite
+	char typed[256], ghost[256]; // ce qui est tape, et la suite proposee en grise
 	char title[40], later[64]; // later : commande a envoyer quand le shell aura affiche son invite
 	struct { VTermScreenCell *c; int n; } hist[BACK];
 } Tab;
@@ -75,6 +78,7 @@ static int on_push(int n, const VTermScreenCell *c, void *u) {
 	t->head = (h + 1) % BACK;
 	if (t->back < BACK) t->back++;
 	if (t->view) t->view = imin(t->view + 1, t->back);
+	if (t->prow >= 0) t->prow--; // la ligne d'invite remonte avec le reste
 	if (t->sa != t->sb) { t->sa -= cols; t->sb -= cols; }
 	return 1;
 }
@@ -91,6 +95,142 @@ static int on_pop(int n, VTermScreenCell *c, void *u) {
 static const VTermScreenCallbacks cbs = {.damage = on_damage, .movecursor = on_cursor, .settermprop = on_prop, .sb_pushline = on_push, .sb_popline = on_pop};
 
 static void tsend(Tab *t, const char *s, size_t n);
+// --- suggestion : la suite probable de la commande, en grise apres le curseur ----------------------
+// Le shell dit ou finit son invite (OSC 133;B) et quand la commande part (133;C) : /etc/profile.d/beretos-shell.sh. Le reste se
+// lit a l'ecran. Rien n'est tape a la place de l'utilisateur tant qu'il n'appuie pas sur Tab ou sur la fleche droite.
+#define PAST 400
+static char *past[PAST]; // commandes deja tapees, la plus recente en dernier
+static int npast;
+static bool sugg = true, asking; // asking : beretos __complete en cours
+static char asked[256];
+static void remember(const char *s, size_t n) {
+	while (n && s[n - 1] == ' ') n--;
+	if (n < 3 || *s == ' ' || n > 250) return; // une espace devant : la commande ne se retient pas, comme dans bash
+	for (int i = 0; i < npast; i++)
+		if (!strncmp(past[i], s, n) && !past[i][n]) { char *p = past[i]; memmove(past + i, past + i + 1, (npast - 1 - i) * sizeof *past); past[npast - 1] = p; return; }
+	if (npast == PAST) { free(past[0]); memmove(past, past + 1, --npast * sizeof *past); }
+	if ((past[npast] = strndup(s, n))) npast++;
+}
+static void sugg_load(void) { // le reglage, relu a chaque invite (beretos config suggestions off) ; l'historique, une fois
+	static bool once;
+	char b[2048];
+	const char *f = getenv("BERETOS_OPTIONS") ?: "/data/beretos/options";
+	sugg = !(read_file(f, b, sizeof b) && strstr(b, "suggestions=non"));
+	if (once) return;
+	once = true;
+	FILE *h = fopen(getenv("BUREAU_HISTORIQUE") ?: "/root/.bash_history", "re");
+	char l[1024];
+	while (h && fgets(l, sizeof l, h)) if (*l != '#') remember(l, strcspn(l, "\n"));
+	if (h) fclose(h);
+}
+static void sugg_saved(char *out, int status, int arg) { (void)out; (void)arg; if (status) toast(I_TERM, "Réglage non enregistré", "Il ne vaut que jusqu'au redémarrage."); }
+static size_t screen_text(Tab *t, VTermPos to, char *out, size_t max) { // de la fin de l'invite jusqu'a to
+	size_t n = 0;
+	for (long i = (long)t->prow * cols + t->pcol, end = (long)to.row * cols + to.col; i < end; i++) {
+		VTermScreenCell c;
+		if (n + 5 >= max || !vterm_screen_get_cell(t->scr, (VTermPos){i / cols, i % cols}, &c)) return 0;
+		if (c.chars[0] == (uint32_t)-1) continue; // seconde moitie d'un caractere large
+		n += utf8_put(out + n, c.chars[0] ? c.chars[0] : ' ');
+	}
+	out[n] = 0;
+	return n;
+}
+static int on_osc(int command, VTermStringFragment f, void *u) {
+	Tab *t = u;
+	if (command != 133 || !f.initial || !f.len) return 0;
+	VTermPos p;
+	vterm_screen_flush_damage(t->scr);
+	vterm_state_get_cursorpos(vterm_obtain_state(t->vt), &p);
+	if (*f.str == 'B') { t->prow = p.row; t->pcol = p.col; sugg_load(); }
+	if (*f.str == 'C') { // la commande part : on la retient
+		char l[256];
+		if (t->prow >= 0) remember(l, screen_text(t, p, l, sizeof l));
+		t->prow = -1;
+	}
+	if (*f.str == 'B' || *f.str == 'C') t->ghost[0] = t->typed[0] = 0;
+	return 1;
+}
+static const VTermStateFallbacks marks = {.osc = on_osc};
+static bool tame(const char *s) { // rien a proteger par des guillemets
+	for (; *s; s++) if ((unsigned char)*s < 128 && !isalnum((unsigned char)*s) && !strchr("._/+-@%,:=", *s)) return false;
+	return true;
+}
+// Le nom le plus court du dossier qui commence par pre ; rend sa suite.
+static void from_dir(const char *dir, const char *pre, bool programs, char *best, size_t max) {
+	DIR *d = opendir(dir);
+	size_t n = strlen(pre);
+	int seen = 0;
+	for (struct dirent *e; d && seen++ < 4000 && (e = readdir(d));) {
+		if (strncmp(e->d_name, pre, n) || !e->d_name[n] || (e->d_name[0] == '.' && !n) || !tame(e->d_name)) continue;
+		char r[256];
+		snprintf(r, sizeof r, "%s%s", e->d_name + n, programs ? "" : e->d_type == DT_DIR ? "/" : "");
+		size_t a = strlen(r), b = strlen(best);
+		if (a < max && (!b || a < b || (a == b && strcmp(r, best) < 0))) strcpy(best, r);
+	}
+	if (d) closedir(d);
+}
+static void ask_beretos(Tab *t);
+static void answered_beretos(char *out, int status, int arg) { // une proposition par ligne : la premiere
+	(void)arg;
+	asking = false;
+	Tab *t = ntab ? tab[act] : NULL;
+	if (!t || t->prow < 0 || !sugg || !t->typed[0]) return;
+	if (strcmp(t->typed, asked)) { if (!t->ghost[0] && !strncmp(t->typed, "beretos ", 8)) ask_beretos(t); return; } // il a continue a taper
+	const char *w = strrchr(asked, ' ') + 1;
+	size_t n = strlen(w), l = out ? strcspn(out, "\n") : 0;
+	if (status || l <= n || l >= sizeof t->ghost || strncmp(out, w, n) || !strncmp(out, "__files", 7)) return;
+	snprintf(t->ghost, sizeof t->ghost, "%.*s", (int)(l - n), out + n);
+	damage_rows(t->cursor.row, t->cursor.row + 1);
+}
+static void ask_beretos(Tab *t) {
+	static char words[256], at[8];
+	const char *argv[24] = {"beretos", "__complete", at};
+	int n = 3;
+	if (asking) return;
+	strcpy(asked, t->typed); strcpy(words, t->typed);
+	char *p = words + 8;
+	for (char *w; n < 22 && (w = strsep(&p, " "));) if (*w || !p) argv[n++] = w; // le dernier mot, meme vide
+	snprintf(at, sizeof at, "%d", n - 3);
+	asking = true;
+	job_run(argv, answered_beretos, 0);
+}
+static void suggest(Tab *t) {
+	char l[256];
+	size_t n = 0;
+	VTermScreenCell c;
+	if (sugg && t->prow >= 0 && ntab && t == tab[act]) {
+		n = screen_text(t, t->cursor, l, sizeof l);
+		for (int x = t->cursor.col; n && x < cols; x++) // curseur au milieu de la ligne : rien a proposer
+			if (vterm_screen_get_cell(t->scr, (VTermPos){t->cursor.row, x}, &c) && c.chars[0] && c.chars[0] != ' ') n = 0;
+	}
+	if (!n) l[0] = 0;
+	if (!strcmp(l, t->typed)) return;
+	strcpy(t->typed, l);
+	bool had = t->ghost[0];
+	t->ghost[0] = 0;
+	if (had) damage_rows(t->cursor.row, t->cursor.row + 1);
+	if (!n || l[0] == ' ') return;
+	for (int i = npast - 1; i >= 0 && !t->ghost[0]; i--) // deja tape un jour : le plus recent
+		if (!strncmp(past[i], l, n) && past[i][n]) snprintf(t->ghost, sizeof t->ghost, "%s", past[i] + n);
+	const char *w = strrchr(l, ' ');
+	if (!t->ghost[0] && !strncmp(l, "beretos ", 8)) { ask_beretos(t); return; }
+	if (!t->ghost[0] && !w && n >= 2 && !strchr(l, '/')) { // nom d'un programme
+		if (!strncmp("beretos", l, n) && n < 7) strcpy(t->ghost, "beretos" + n);
+		static const char *const bin[] = {"/usr/bin", "/bin", "/usr/sbin", "/sbin"};
+		for (int i = 0; i < 4 && !t->ghost[0]; i++) from_dir(bin[i], l, true, t->ghost, sizeof t->ghost);
+	} else if (!t->ghost[0]) { // nom d'un fichier, depuis le dossier du shell
+		w = w ? w + 1 : l;
+		const char *s = strrchr(w, '/'), *pre = s ? s + 1 : w;
+		char dir[600];
+		pid_t f = tcgetpgrp(t->pty);
+		if (tame(w) && (*pre || s) && *w != '-') {
+			if (*w == '/') snprintf(dir, sizeof dir, "%.*s", (int)(s - w + 1), w);
+			else snprintf(dir, sizeof dir, "/proc/%d/cwd/%.*s", (int)(f > 0 ? f : t->child), s ? (int)(s - w + 1) : 0, w);
+			from_dir(dir, pre, false, t->ghost, sizeof t->ghost);
+		}
+	}
+	if (t->ghost[0]) damage_rows(t->cursor.row, t->cursor.row + 1);
+}
 static void feed(Tab *t) { // ce que le shell a ecrit
 	char b[16384];
 	ssize_t n = 0;
@@ -98,6 +238,7 @@ static void feed(Tab *t) { // ce que le shell a ecrit
 	bool got = false;
 	while (budget-- && (n = read(t->pty, b, sizeof b)) > 0) vterm_input_write(t->vt, b, n), got = true;
 	vterm_screen_flush_damage(t->scr);
+	if (got) suggest(t);
 	if (got && t->later[0]) { tsend(t, t->later, strlen(t->later)); t->later[0] = 0; }
 }
 // Ecrit tout vers le shell ; si son tampon est plein, on le vide en lisant sa sortie.
@@ -147,6 +288,8 @@ static void tab_new(const char *dir, const char *const argv[]) {
 		sigprocmask(SIG_SETMASK, &none, NULL);
 		signal(SIGPIPE, SIG_DFL);
 		setenv("TERM", "xterm-256color", 1);
+		setenv("COLORTERM", "truecolor", 1);
+		setenv("TERM_PROGRAM", "beretos", 1); // l'invite y signale ou commence la saisie
 		setenv("HOME", "/root", 1);
 		if ((!dir || chdir(dir)) && chdir("/root") && chdir("/")) _exit(1);
 		if (argv) { execvp(argv[0], (char *const *)argv); perror(argv[0]); _exit(127); }
@@ -160,6 +303,7 @@ static void tab_new(const char *dir, const char *const argv[]) {
 	fcntl(t->pty, F_SETFD, FD_CLOEXEC);
 	epoll_ctl(ep, EPOLL_CTL_ADD, t->pty, &(struct epoll_event){.events = EPOLLIN, .data.fd = t->pty});
 	t->cursor_on = true;
+	t->prow = -1;
 	strcpy(t->title, "Terminal");
 	if (argv) { // titre : le nom du dernier argument (le programme ouvert)
 		int k = 0;
@@ -173,6 +317,7 @@ static void tab_new(const char *dir, const char *const argv[]) {
 	t->scr = vterm_obtain_screen(t->vt);
 	vterm_screen_set_callbacks(t->scr, &cbs, t);
 	vterm_screen_enable_altscreen(t->scr, 1);
+	vterm_screen_set_unrecognised_fallbacks(t->scr, &marks, t);
 	vterm_screen_set_damage_merge(t->scr, VTERM_DAMAGE_SCROLL);
 	vterm_screen_reset(t->scr, 1);
 	act = ntab;
@@ -197,6 +342,7 @@ static void fit(Win *w) {
 	cols = c; rows = l;
 	for (int i = 0; i < ntab; i++) {
 		tab[i]->sa = tab[i]->sb = 0;
+		tab[i]->prow = -1; tab[i]->ghost[0] = tab[i]->typed[0] = 0; // bash redessine son invite a la nouvelle taille
 		vterm_set_size(tab[i]->vt, rows, cols);
 		ioctl(tab[i]->pty, TIOCSWINSZ, &(struct winsize){.ws_row = rows, .ws_col = cols});
 	}
@@ -212,13 +358,19 @@ static void title(Tab *t) {
 	b[strcspn(b, "\n")] = 0;
 	if (strcmp(b, t->title)) { strcpy(t->title, b); wm_damage_app(&app_terminal); }
 }
-static Color rgb(Tab *t, VTermColor c, bool fg) {
+// Les 16 couleurs de base : douces et lisibles sur nos fonds (celles de libvterm sont pures et criardes).
+static const Color pal[2][16] = {
+	{0xff3c4048, 0xfff0808a, 0xff93d197, 0xffe6c384, 0xff82b4f5, 0xffc7a0ee, 0xff78cfd4, 0xffd4d4d4, 0xff8b9099, 0xffff9fa6, 0xffabe3ae, 0xfff5d8a0, 0xffa6cbff, 0xffdcbcff, 0xff9ce4e8, 0xffffffff},
+	{0xff24292f, 0xffb3261e, 0xff23702a, 0xff855600, 0xff1d5bb8, 0xff853aa8, 0xff0c6a73, 0xff5c6167, 0xff666b72, 0xffc4352b, 0xff2a7d32, 0xff916000, 0xff2767ca, 0xff9647ba, 0xff10747d, 0xff1a1a1a},
+};
+static Color rgb(Tab *t, VTermColor c, bool fg, bool plain) { // plain : sur le fond normal
 	if (fg ? VTERM_COLOR_IS_DEFAULT_FG(&c) : VTERM_COLOR_IS_DEFAULT_BG(&c)) return fg ? T.text : T.panel;
+	if (VTERM_COLOR_IS_INDEXED(&c) && c.indexed.idx < 16) return pal[theme_light][c.indexed.idx];
 	vterm_screen_convert_color_to_rgb(t->scr, &c);
 	Color v = 0xff000000u | c.rgb.red << 16 | c.rgb.green << 8 | c.rgb.blue;
 	// Lisibilite : un bleu sombre sur fond noir, ou un jaune pale sur fond clair, est rapproche de la couleur du texte.
 	int lum = (c.rgb.red * 3 + c.rgb.green * 6 + c.rgb.blue) / 10;
-	if (fg && (theme_light ? lum > 110 : lum < 110)) v = 0xff000000u | ((v >> 1 & 0x7f7f7f) + (T.text >> 1 & 0x7f7f7f));
+	if (fg && plain && (theme_light ? lum > 110 : lum < 110)) v = 0xff000000u | ((v >> 1 & 0x7f7f7f) + (T.text >> 1 & 0x7f7f7f));
 	return v;
 }
 static bool cell_at(Tab *t, int hl, int x, VTermScreenCell *c) {
@@ -327,7 +479,7 @@ static void draw(Win *w, Rect r) {
 			VTermScreenCell cell;
 			if (!cell_at(t, hl, x, &cell)) continue;
 			Rect b = rect(s.x + PAD + x * CW, s.y + PAD + y * CH, CW * imax(1, cell.width), CH);
-			Color fg = rgb(t, cell.fg, true), bg = rgb(t, cell.bg, false);
+			Color fg = rgb(t, cell.fg, true, VTERM_COLOR_IS_DEFAULT_BG(&cell.bg) && !cell.attrs.reverse), bg = rgb(t, cell.bg, false, false);
 			if (cell.attrs.reverse) { Color c = fg; fg = bg; bg = c; }
 			long at = (long)hl * cols + x;
 			if (at >= lo && at < hi) bg = T.line;
@@ -338,10 +490,18 @@ static void draw(Win *w, Rect r) {
 				int n = 0;
 				for (int i = 0; i < VTERM_MAX_CHARS_PER_CELL && cell.chars[i]; i++) n += utf8_put(ch + n, cell.chars[i]);
 				ch[n] = 0;
-				glyph_s(F_MONO, FS, b.x, b.y + FS, fg, ch);
-				if (cell.attrs.bold) glyph_s(F_MONO, FS, b.x + 1, b.y + FS, fg, ch);
+				glyph_s(cell.attrs.bold ? F_MONOB : F_MONO, FS, b.x, b.y + FS, fg, ch);
 			}
 			if (cell.attrs.underline) fill(rect(b.x, b.y + CH - 3, b.w, 1), fg);
+		}
+	}
+	if (t->ghost[0] && !t->view && t->cursor_on) { // la suite proposee, apres le curseur
+		const char *g = t->ghost;
+		Color ink = 0xff000000u | (((T.text >> 2 & 0x3f3f3f) + (T.text >> 3 & 0x1f1f1f) + (T.panel >> 1 & 0x7f7f7f) + (T.panel >> 3 & 0x1f1f1f)) & 0xffffff);
+		for (int x = t->cursor.col; *g && x < cols; x++) {
+			const char *at = g;
+			utf8_next(&g);
+			glyph_s(F_MONO, FS, s.x + PAD + x * CW, s.y + PAD + t->cursor.row * CH + FS, x == t->cursor.col ? T.on_accent : ink, at);
 		}
 	}
 	if (t->view) { // position dans l'historique
@@ -387,7 +547,7 @@ static void paste(Tab *t) {
 }
 static int fd(void) { return ep; }
 static void finished(Tab *t) { // le programme est parti : sa sortie reste a l'ecran
-	static const char end[] = "\r\n\033[2m[Programme terminé. Entrée pour fermer l'onglet.]\033[0m";
+	static const char end[] = "\r\n\033[90m[Programme terminé. Entrée pour fermer l'onglet.]\033[0m";
 	epoll_ctl(ep, EPOLL_CTL_DEL, t->pty, NULL);
 	vterm_input_write(t->vt, end, sizeof end - 1);
 	vterm_screen_flush_damage(t->scr);
@@ -440,6 +600,12 @@ static void command(Win *w, int c) {
 	if (c == T_OUT) zoom(w, fs - 1);
 	if (c == T_RESET) zoom(w, 15);
 	if (c == T_CLOSE) shut(act);
+	if (c == T_SUGG) {
+		sugg = !sugg;
+		for (int i = 0; i < ntab; i++) tab[i]->typed[0] = tab[i]->ghost[0] = 0;
+		suggest(t);
+		job_run((const char *const[]){"beretos-options", "suggestions", sugg ? "oui" : "non", NULL}, sugg_saved, 0);
+	}
 }
 static void drop_menu(Win *w, int x, int y) {
 	bool sel = ntab && tab[act]->sa != tab[act]->sb;
@@ -451,6 +617,8 @@ static void drop_menu(Win *w, int x, int y) {
 	menu_add(&menu, "Tout sélectionner", T_ALL, ntab);
 	menu_add(&menu, "Rechercher\tCtrl+Maj+F", T_FIND, ntab);
 	menu_add(&menu, "Effacer le tampon", T_CLEAR, ntab);
+	menu_add(&menu, NULL, 0, false);
+	menu_add(&menu, sugg ? "Couper les suggestions" : "Activer les suggestions", T_SUGG, true);
 	menu_add(&menu, NULL, 0, false);
 	menu_add(&menu, "Zoom avant\tCtrl +", T_IN, fs < 32);
 	menu_add(&menu, "Zoom arrière\tCtrl -", T_OUT, fs > 9);
@@ -499,6 +667,16 @@ static bool key(Win *w, Key k) {
 	if (t->done) { // plus rien ne lit : Entree ou Echap ferme
 		if (s == XKB_KEY_Return || s == XKB_KEY_KP_Enter || s == XKB_KEY_Escape) { tab_close(act); if (w->open) wm_damage(w->r); }
 		return true;
+	}
+	if (t->ghost[0] && !ctrl && !(k.mods & M_ALT)) { // Tab ou fleche droite : on prend la suite ; Maj+Tab : le Tab habituel de bash
+		if (!shift && (s == XKB_KEY_Tab || s == XKB_KEY_Right)) {
+			char g[sizeof t->ghost];
+			strcpy(g, t->ghost);
+			t->ghost[0] = 0;
+			tsend(t, g, strlen(g));
+			goto out;
+		}
+		if (s == XKB_KEY_ISO_Left_Tab || (shift && s == XKB_KEY_Tab)) { tsend(t, "\t", 1); goto out; }
 	}
 	VTermModifier m = (shift ? VTERM_MOD_SHIFT : 0) | (ctrl ? VTERM_MOD_CTRL : 0) | (k.mods & M_ALT ? VTERM_MOD_ALT : 0);
 	VTermKey vk = VTERM_KEY_NONE;

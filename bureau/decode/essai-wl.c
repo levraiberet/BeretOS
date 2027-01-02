@@ -133,6 +133,8 @@ static void global_gone(void *d, struct wl_registry *r, uint32_t n) { (void)d; (
 static const struct wl_registry_listener reg_l = {global, global_gone};
 static void frame_done(void *d, struct wl_callback *c, uint32_t t) { (void)d; (void)t; wl_callback_destroy(c); }
 static const struct wl_callback_listener frame_l = {frame_done};
+static void invite(void *d, struct wl_callback *c, uint32_t t) { (void)t; *(int *)d = 1; wl_callback_destroy(c); }
+static const struct wl_callback_listener invite_l = {invite};
 
 static struct wl_buffer *buffer(int w, int h) {
 	int i = rnd(32), stride = w * 4 + (rnd(4) ? 0 : rnd(16) * 4);
@@ -359,6 +361,16 @@ static int fixe(struct wl_display *dpy, const char *mode) {
 		}
 		if (wl_display_roundtrip(dpy) < 0) return 1;
 		puts("cache : revenue 5 fois"); fflush(stdout);
+	}
+	if (!strcmp(mode, "recouverte")) { // dessine des qu'on l'y invite, comme une animation : une ligne par image
+		for (;;) {
+			int pret = 0;
+			struct wl_callback *c = wl_surface_frame(s);
+			wl_callback_add_listener(c, &invite_l, &pret);
+			wl_surface_damage_buffer(s, 0, 0, 40, 40); wl_surface_commit(s);
+			while (!pret) if (wl_display_dispatch(dpy) < 0) return 0;
+			puts("image"); fflush(stdout);
+		}
 	}
 	if (!strcmp(mode, "cadence")) return cadence(dpy, s);
 	if (!strcmp(mode, "glisse")) {

@@ -694,6 +694,7 @@ moved:
 Win *wm_under(void) { return win_at(mouse_x, mouse_y); }
 static bool in_body(Win *w) { return w && (!hot.id || hot.id & UI_DRAG) && !ui_menu_hit(mouse_x, mouse_y) && inside(content(w), mouse_x, mouse_y) && !edge_at(w, mouse_x, mouse_y); }
 void wm_button(int b, bool down) {
+	power_boost();
 	static double last;
 	static Win *last_w;
 	if (down) { tip_hide(true); ui_tip_dismiss(); }
@@ -795,6 +796,7 @@ void wm_button(int b, bool down) {
 	memset(&pressed, 0, sizeof pressed);
 }
 void wm_wheel(int d) {
+	power_boost();
 	Win *w = win_at(mouse_x, mouse_y);
 	if (ui_menu_active()) return;
 	if (!w) { if (shell_hit(mouse_x, mouse_y)) shell_wheel(d); return; }
@@ -805,6 +807,7 @@ void wm_wheel(int d) {
 }
 
 void wm_wheel_fine(int d) { // pave tactile : au pixel pres
+	power_boost();
 	static int rest;
 	Win *w = win_at(mouse_x, mouse_y);
 	if (ui_menu_active()) return;
@@ -817,6 +820,7 @@ void wm_wheel_fine(int d) { // pave tactile : au pixel pres
 }
 
 void wm_key(Key k, bool down) {
+	power_boost();
 	bool super = k.sym == XKB_KEY_Super_L || k.sym == XKB_KEY_Super_R;
 	if (!down) {
 		way_key(k.code, false);

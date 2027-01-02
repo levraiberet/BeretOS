@@ -64,7 +64,8 @@ static struct { bool on, accepted; uint32_t id, action; struct wl_resource *src;
 typedef struct { int n; char *mime[32]; uint32_t actions; } Source;
 static Surf *popups[16];
 static int npop, held; // held : un bit par bouton enfonce (deux appuis sans relachement ne le coincent pas)
-static bool keydown[256], armed;
+static bool keydown[256];
+static double armed; // heure du prochain reveil demande, 0 : aucun
 static int hot_x, hot_y;
 static struct wl_resource *source; // selection d'une application
 static int source_at;              // clip_serial quand elle a ete posee
@@ -986,7 +987,7 @@ static void gel_update(void) {
 	if (slept & ~still) wl_resource_for_each(r, &outputs) out_mode(r);
 	slept = still;
 }
-static int on_timer(void *d) { (void)d; armed = false; return 0; }
+static int on_timer(void *d) { (void)d; armed = 0; return 0; }
 
 void way_init(void) {
 	const char *path = getenv("BUREAU_WL") ?: "/run/beretos/wl/wayland-0", *dir = getenv("BUREAU_DATA") ?: "/usr/share/beretos";
@@ -1072,7 +1073,7 @@ const App way_app = {.draw = draw, .key = on_key, .closing = closing};
 
 // A chaque tour de boucle : focus, tailles voulues, rythme d'affichage (60 images par seconde au plus).
 void way_sync(void) {
-	static double next; // prochaine image : grille de 1/60 s, sans derive
+	static double next, lazy; // prochaine image : grille de 1/60 s, sans derive ; lazy : celle des fenetres entierement recouvertes
 	Surf *s;
 	if (!dpy) return;
 	gel_update();
@@ -1082,7 +1083,7 @@ void way_sync(void) {
 	if (npop && root_win(popups[0]) != top) dismiss();
 	if (kf && offered != clip_serial) offer_to(kf);
 	double t = now();
-	bool due = false, sent = false, ready = plat_ready(), can = ready && t >= next - 0.001;
+	bool due = false, later = false, rested = false, sent = false, ready = plat_ready(), can = ready && t >= next - 0.001;
 	wl_list_for_each(s, &surfs, link) {
 		if (asleep(s->res)) continue;
 		if (s->win && (s->acked == s->serial || !s->serial)) { // une demande a la fois
@@ -1095,13 +1096,22 @@ void way_sync(void) {
 		}
 		int x, y;
 		if (wl_list_empty(&s->frames) || (!s->cursor && s->px && !origin(s, &x, &y))) continue; // reduite : elle se repose
-		if (!can) { due = true; continue; }
+		// Entierement recouverte : deux images par seconde au lieu de 60. Pas zero : des applications attendent cette reponse pour vivre.
+		Win *in = s->cursor ? NULL : root_win(s);
+		if (in && gel_hidden(in)) {
+			if (!ready || t < lazy - 0.001) { later = true; continue; }
+			rested = true;
+		} else if (!can) { due = true; continue; }
+		else sent = true;
 		struct wl_resource *f, *g;
 		wl_resource_for_each_safe(f, g, &s->frames) { wl_callback_send_done(f, ms()); wl_resource_destroy(f); }
-		sent = true;
 	}
+	if (rested) lazy = t + 0.5;
 	if (sent) { next += 1.0 / 60; if (next < t) next = t + 1.0 / 60; }
 	// Ecran eteint et personne a distance : aucun reveil, l'application dort avec nous.
-	if (due && !armed && (ready || plat_live())) { armed = true; wl_event_source_timer_update(timer, ready ? imax(1, lround((next - t) * 1000)) : 8); }
+	if ((due || later) && (ready || plat_live())) {
+		double at = due ? ready ? next : t + 0.008 : fmax(lazy, t + 0.008);
+		if (!armed || at < armed - 0.001) { armed = at; wl_event_source_timer_update(timer, imax(1, lround((at - t) * 1000))); }
+	}
 	wl_display_flush_clients(dpy);
 }

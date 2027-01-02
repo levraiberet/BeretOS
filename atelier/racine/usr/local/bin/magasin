@@ -365,6 +365,13 @@ comme() { # sous le compte 1000, sans droits : meme environnement graphique que 
 	export HOME=/data/maison USER=beret LOGNAME=beret SHELL=/bin/bash LANG=fr_FR.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin
 	export XDG_RUNTIME_DIR=/tmp/appli WAYLAND_DISPLAY=/run/beretos/wl/wayland-0 XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland \
 		QT_QPA_PLATFORM=wayland NO_AT_BRIDGE=1 ELECTRON_OZONE_PLATFORM_HINT=wayland SDL_VIDEODRIVER=wayland SDL_VIDEO_DRIVER=wayland
+	# Vulkan : seulement le pilote de la carte presente. Sinon chaque application charge aussi ceux de toutes les autres (LLVM : 40 Mo).
+	case $(cat /sys/class/drm/card*/device/vendor 2>/dev/null | sort -u) in
+	0x8086) pilotes=$(ls /usr/share/vulkan/icd.d/intel*.json 2>/dev/null | tr '\n' ':') ;;
+	0x1002) pilotes=$(ls /usr/share/vulkan/icd.d/radeon*.json 2>/dev/null | tr '\n' ':') ;;
+	*) pilotes= ;;
+	esac
+	[ -z "$pilotes" ] || export VK_DRIVER_FILES="${pilotes%:}"
 	unset DOSSIER LD_PRELOAD
 	cd $HOME
 	[ -z "${MAGASIN_ESSAI:-}" ] || exec unshare -U --map-user=1000 --map-group=1000 "$@" # essais sans root

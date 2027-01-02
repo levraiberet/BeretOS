@@ -10,11 +10,14 @@ A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory,
 
 Everything is done with `beretos`. Type it in the Terminal app of the desktop, or over SSH from another computer (`ssh root@<address>`): it is the same command. `beretos help` lists the commands, `beretos help <command>` explains one, and Tab completes commands, options and names. Output is colored in a terminal and plain in a pipe; set `NO_COLOR=1` to turn colors off.
 
+In the desktop terminal, the likely rest of a command appears in gray as you type, from your history, file names and `beretos` itself. Tab or the right arrow accepts it, Shift+Tab is the usual Bash completion, and `beretos config suggestions off` turns it off.
+
 ```sh
 beretos status                                                  # health, network, storage, temperatures
 beretos config                                                  # every setting
 beretos config --profile minimal                                # or: server, ai, desktop
 beretos config exe off                                          # one setting
+beretos flame                                                   # what uses the memory, as a graph in the terminal
 beretos wifi connect "My network" --password                    # asks for the password
 beretos run --no-network tool.exe                               # a Windows program, without the network
 beretos run --internet-only --read-only tool.exe                # the Internet but not your local network, files read-only
@@ -51,6 +54,8 @@ beretos ai start Qwen/Qwen3-0.6B-GGUF:Q8_0
 **Windows programs get only what they use.** Before starting one, passerelle looks at what it asks for and cuts the network, sound, 3D or the right to start other programs when it has no use for them. Each permission can be changed in Settings or with `beretos permissions`. A program can be given the Internet without your local network, or your folder without the right to change it.
 
 **BIOS settings from the running system.** `beretos bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
+
+**Full speed only when you act.** An application that draws frame by frame leaves gaps between frames, and the processor then settles at half speed. The desktop asks for full speed during the two seconds after a click, a key or the wheel, then returns to power saving. Measured on the test machine with Discord: 1.3 to 1.8 GHz before, 3.4 GHz after a key press, and 42 % less processor time for the same work when full speed is held. A window that is entirely covered is asked for 2 frames per second instead of 60.
 
 **Memory you can account for.** `beretos flame` draws a flame graph of physical memory, including what `free` never shows: page descriptors, boot-time tables, DMA buffers, graphics memory. It guided version 0.9.4, which went from 721 MB to 614 MB of physical RAM on the 16 GB test machine (`free`: 148 MB to 111 MB, desktop and one container running). The system image now moves from RAM to the internal disk a few seconds after boot, and the compressed swap starts small and grows only when the kernel reports memory pressure.
 

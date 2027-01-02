@@ -20,8 +20,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <math.h>
+#include <sys/ioctl.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <sys/klog.h>
@@ -101,8 +104,100 @@ static void boite(FILE *o, const N *n, double x, int y) {
 	fputs("</g>\n", o);
 	for (const N *f = n->fils; f; f = f->suivant) { boite(o, f, x, y + HAUT); x += LARGE * f->ko / racine.ko; }
 }
+// --- dessin dans le terminal : une ligne par niveau, la largeur d'un bloc est sa part du total ----------------------
+static bool ecran(void) { // quelqu'un regarde ; jamais de couleurs dans un tube ou un fichier (NO_COLOR=1 les coupe aussi)
+	const char *t = getenv("TERM"), *n = getenv("NO_COLOR");
+	return isatty(1) && !(n && *n) && t && strcmp(t, "dumb");
+}
+static int colonnes(void) { struct winsize w; return ioctl(1, TIOCGWINSZ, &w) || w.ws_col < 40 ? 80 : w.ws_col > 200 ? 200 : w.ws_col; }
+static int lettres(const char *s) { int n = 0; for (; *s; s++) n += ((uint8_t)*s & 0xc0) != 0x80; return n; }
+static void mot(const char *s, int max) { // au plus max lettres, sans couper un caractere ni laisser passer de sequence
+	for (int i = 0; *s && (i < max || ((uint8_t)*s & 0xc0) == 0x80); s++) { i += ((uint8_t)*s & 0xc0) != 0x80; putchar((uint8_t)*s < 32 || *s == 127 ? '?' : *s); }
+}
+// Une teinte par grande part ; ses morceaux la gardent, un peu plus clairs a chaque niveau.
+static const uint8_t TEINTE[][3] = {{240, 138, 75}, {98, 160, 234}, {120, 190, 120}, {226, 184, 84}, {190, 140, 222}, {92, 188, 190}, {226, 122, 142}, {160, 168, 180}};
+#define NTEINTE ((int)(sizeof TEINTE / sizeof *TEINTE))
+#define RESTE (-2)
+static void nuance(int t, int niv, int rang, int *c) {
+	double blanc = fmin(0.5, (niv > 1 ? niv - 1 : 0) * 0.11) + (rang & 1) * 0.12;
+	for (int i = 0; i < 3; i++) c[i] = t == RESTE ? 70 : t < 0 ? 205 : TEINTE[t % NTEINTE][i] + (255 - TEINTE[t % NTEINTE][i]) * blanc;
+}
+typedef struct { const N *n; int x0, x1, teinte, niv, rang; } Bloc;
+static N restes[256]; // ce qui est trop etroit pour se voir seul
+static void niveau(const N *n, int voulu, int niv, double debut, int larg, int teinte, int rang, Bloc *b, int *nb) {
+	int x0 = lround(debut * larg / racine.ko), x1 = lround((debut + n->ko) * larg / racine.ko);
+	if (x1 <= x0) return;
+	if (niv == voulu) { b[(*nb)++] = (Bloc){n, x0, x1, teinte, niv, rang}; return; }
+	int i = 0;
+	for (const N *f = n->fils; f; f = f->suivant, i++) {
+		if (f->ko * larg < racine.ko * 1.5) { // trie : les suivants sont plus petits encore
+			N *r = &restes[*nb];
+			double ko = 0;
+			for (; f; f = f->suivant) ko += f->ko;
+			*r = (N){.nom = "others", .ko = ko};
+			x0 = lround(debut * larg / racine.ko); x1 = lround((debut + ko) * larg / racine.ko);
+			if (niv + 1 == voulu && x1 > x0) b[(*nb)++] = (Bloc){r, x0, x1, RESTE, voulu, 0};
+			return;
+		}
+		niveau(f, voulu, niv + 1, debut, larg, niv ? teinte : i, i, b, nb); debut += f->ko;
+	}
+}
+static void flammes(int larg, int haut) {
+	static Bloc b[256];
+	for (int v = 0; v < haut; v++) {
+		int nb = 0, x = 0;
+		niveau(&racine, v, 0, 0, larg, -1, 0, b, &nb);
+		if (!nb) break;
+		putchar(' ');
+		for (int i = 0; i < nb; i++) {
+			int w = b[i].x1 - b[i].x0, c[3], l = lettres(b[i].n->nom);
+			nuance(b[i].teinte, v, b[i].rang, c);
+			printf("\033[0m%*s\033[48;2;%d;%d;%dm\033[38;2;%sm", b[i].x0 - x, "", c[0], c[1], c[2], b[i].teinte == RESTE ? "215;215;215" : "24;24;28");
+			x = b[i].x1;
+			if (w < (b[i].teinte == RESTE ? 8 : 5)) { printf("%*s", w, ""); continue; }
+			const char *t = taille(b[i].n->ko);
+			bool valeur = l + (int)strlen(t) + 3 <= w;
+			int m = l <= w - 2 ? l : w - 2;
+			putchar(' '); mot(b[i].n->nom, m);
+			if (valeur) printf(" %s%*s", t, w - 2 - m - (int)strlen(t), ""); else printf("%*s", w - 1 - m, "");
+		}
+		puts("\033[0m");
+	}
+}
+static int lignes_max;
+static void table(const N *n, int niv, int teinte, int rang, const char *traits, int larg) {
+	int noms = larg - 42 < 24 ? 24 : larg - 42 > 44 ? 44 : larg - 42, barre = larg - noms - 24 > 60 ? 60 : larg - noms - 24 < 10 ? 10 : larg - noms - 24, i = 0, vus = 0;
+	for (const N *f = n->fils; f; f = f->suivant) vus += f->ko >= racine.ko * 0.01;
+	if (niv) {
+		int c[3], plein = lround(barre * n->ko / racine.ko * 8), pleines = plein < 8 ? 0 : (plein + 4) / 8, place = noms - 2 * (niv - 1), l = lettres(n->nom);
+		nuance(teinte, niv, rang, c);
+		printf(" \033[90m%s\033[0m%s", traits, niv == 1 ? "\033[1m" : "");
+		mot(n->nom, place);
+		printf("\033[0m%*s %9s \033[90m%5.1f %%\033[0m  \033[48;2;%d;%d;%dm%*s\033[0m\033[38;2;%d;%d;%dm", place > l ? place - l : 0, "", taille(n->ko), 100 * n->ko / racine.ko, c[0], c[1], c[2], pleines, "", c[0], c[1], c[2]);
+		if (!pleines && plein) printf("%.3s", "▏▎▍▌▋▊▉" + 3 * (plein % 8 - 1));
+		puts("\033[0m");
+		lignes_max--;
+	}
+	if (niv >= 3) return;
+	for (const N *f = n->fils; f && i < vus && lignes_max > 0; f = f->suivant, i++) {
+		char t[64];
+		snprintf(t, sizeof t, "%*s%s", niv > 1 ? 2 * (niv - 1) : 0, "", niv ? i == vus - 1 ? "└ " : "├ " : "");
+		table(f, niv + 1, niv ? teinte : i, i, t, larg);
+	}
+}
+static int dessin(void) {
+	int larg = colonnes();
+	putchar('\n');
+	flammes(larg - 2, 12);
+	printf("\n \033[90m%s: %s. Each block is as wide as its share; what is inside sits below it.\033[0m\n\n", racine.nom, taille(racine.ko));
+	lignes_max = 28;
+	table(&racine, 0, -1, 0, "", larg);
+	printf("\n \033[90mFull picture: add \033[36m--output flame.svg\033[90m and open it in Firefox.\033[0m\n");
+	return 0;
+}
 static int sortir(const char *f) {
 	range(&racine);
+	if (!f && ecran()) return dessin();
 	if (!f) { arbre(&racine, 0); return 0; }
 	FILE *o = strcmp(f, "-") ? fopen(f, "w") : stdout;
 	if (!o) { perror(f); return 1; }
@@ -583,7 +678,7 @@ static int cpu(double duree, const char *svg) {
 	double t = mesurer(duree, 100);
 	fprintf(stderr, "%.0f samples in %.1f s (997 per second and per busy core)%s\n", nb_ech, t, perdus ? ", some samples lost" : "");
 	if (!racine.ko) { fputs("Nothing: the processor is idle (or the program sleeps).\n", stderr); return 1; }
-	if (svg) return sortir(svg);
+	if (svg || ecran()) return sortir(svg);
 	static char pile[1 << 15];
 	range(&racine);
 	plie(stdout, &racine, pile, 0, sizeof pile);
@@ -657,7 +752,7 @@ static int reveils(double duree, const char *svg) {
 	printf("Over %.1f s: %.0f wakeups per second (all cores, this measurement included), %.0f task switches per second%s\n", t, veille, nb_change / t, perdus ? " (samples lost)" : "");
 	par_seconde(&racine, t);
 	range(&racine);
-	if (svg) { // les parts sont des echantillons, pas des reveils : hors du dessin
+	if (svg || ecran()) { // les parts sont des echantillons, pas des reveils : hors du dessin
 		for (N **p = &racine.fils; *p;) if (est_part((*p)->nom)) { racine.ko -= (*p)->ko; *p = (*p)->suivant; } else p = &(*p)->suivant;
 		return sortir(svg);
 	}

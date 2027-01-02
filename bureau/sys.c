@@ -62,6 +62,35 @@ void power_mode_set(int m) {
 	}
 }
 
+// Une application qui dessine image par image laisse du repos entre deux images : le processeur reste alors a mi-vitesse
+// (1,8 GHz mesures au lieu de 3,5) et chaque image prend deux fois plus de temps. Il donne tout pendant les deux secondes
+// qui suivent un clic, une touche ou la molette, puis revient a l'economie. Seulement en mode equilibre.
+#define ELAN 2.0
+bool power_elan; // mis par main : ni un essai, ni un jeu qui contient le bureau ne doit regler le processeur
+static double elan_fin;
+static void preference(const char *v) {
+	static int fd[64], n = -1;
+	if (n < 0) for (n = 0; n < 64; n++) {
+		char p[96];
+		snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/cpufreq/energy_performance_preference", n);
+		if ((fd[n] = open(p, O_WRONLY | O_CLOEXEC)) < 0) break;
+	}
+	for (int c = 0; c < n; c++) if (pwrite(fd[c], v, strlen(v), 0) < 0) return;
+}
+void power_boost(void) {
+	if (!power_elan || power_mode != 1) return;
+	if (!elan_fin) preference("performance");
+	elan_fin = now() + ELAN;
+}
+int power_timeout(void) { // ms avant la fin de l'elan, -1 : aucun
+	if (!elan_fin) return -1;
+	double left = elan_fin - now();
+	if (left > 0) return left * 1000 + 1;
+	elan_fin = 0;
+	if (power_mode == 1) preference("balance_performance");
+	return -1;
+}
+
 static float cpu_temp(void) {
 	float best = 0;
 	for (int i = 0; i < 10; i++) {
@@ -233,6 +262,9 @@ int sys_procs(Proc **out) {
 		if (p->kernel) continue;
 		p->ticks = ut + st;
 		p->rss = rss * page / 1024;
+		snprintf(path, sizeof path, "/proc/%d/statm", p->pid); // memoire propre : sans les fichiers relus du disque (programmes, bibliotheques), que le noyau reprend quand il veut
+		long all, shared;
+		if (read_file(path, b, sizeof b) && sscanf(b, "%*d %ld %ld", &all, &shared) == 2 && all >= shared) p->rss = (all - shared) * page / 1024;
 		snprintf(path, sizeof path, "/proc/%d/io", p->pid);
 		if (read_file(path, b, sizeof b)) {
 			char *x = strstr(b, "\nread_bytes: "), *y = strstr(b, "\nwrite_bytes: ");

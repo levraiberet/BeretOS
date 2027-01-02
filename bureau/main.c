@@ -155,6 +155,7 @@ int main(int argc, char **argv) {
 	signal(SIGTERM, on_signal);
 	signal(SIGINT, on_signal);
 	config_load();
+	power_elan = !headless;
 	if (!gfx_init(dir) || !plat_init(headless)) return 1;
 	plat_layout(kbd_us);
 	sys_sample();
@@ -194,6 +195,8 @@ int main(int argc, char **argv) {
 		int far_t = distant_timeout();
 		if (far_t >= 0) wait = imin(wait, far_t);
 		if (asleep) wait = -1;
+		int elan = power_timeout(); // meme ecran eteint : le processeur revient a l'economie
+		if (elan >= 0 && (wait < 0 || elan < wait)) wait = elan;
 		int cold = gel_timeout(); // les applications cachees se figent aussi ecran eteint
 		if (cold >= 0 && (wait < 0 || cold < wait)) wait = cold;
 		if (poll(p, n, wait) < 0 && errno != EINTR) { perror("poll"); break; }

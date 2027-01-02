@@ -8,10 +8,11 @@ error() { if color_on 2; then printf '\033[1;31mberetos:\033[0m %s\n' "$*" >&2; 
 # paint help|status|list : the same text, colored
 paint() {
 	color_on 1 || { cat; return; }
-	awk -v what="$1" 'BEGIN { e = "\033["; z = e "0m"; b = e "1m"; c = e "36m"; g = e "32m"; y = e "33m"; r = e "1;31m"; d = e "2m" }
+	awk -v what="$1" 'BEGIN { e = "\033["; z = e "0m"; b = e "1m"; c = e "36m"; g = e "32m"; y = e "33m"; r = e "1;31m"; d = e "90m" }
 	function rest(n) { return substr($0, n + 1) }
 	what == "help" {
 		if (sub(/^Usage: /, "")) { print b "Usage:" z " " c $0 z; next }
+		if (match($0, /^Options and examples of a command: /)) { print d substr($0, 1, RLENGTH) z c rest(RLENGTH) z; next }
 		if (match($0, /^Example: /)) { print b "Example:" z " " g rest(9) z; next }
 		if (match($0, /^       beretos [^ ]+/)) { k = match($0, /    +/); if (k > 7) print c substr($0, 1, k) z rest(k); else print c $0 z; next }
 		if (match($0, /^  +(--)?[^ ]+( [<[][^]>]+[]>])?  /)) { print c substr($0, 1, RLENGTH) z rest(RLENGTH); next }
@@ -46,6 +47,7 @@ system-files|image|disk memory|disque memoire|system programs: on the internal d
 ai-access|ia|full read-only off|oui lecture non|what an AI connected through beretos-mcp may do
 cpu|gov|quiet fast|powersave performance|processor: power saving and silence, or top frequency
 sleep|veille|off MINUTES|non MINUTES|sleep after this many idle minutes (desktop off, no container)
+suggestions|suggestions|on off|oui non|gray suggestion of the rest of a command, in the desktop terminal
 light|led|auto off white blue green cyan yellow pink red|auto non blanc bleu vert cyan jaune rose rouge|front light; auto: off while all is well
 light-level|led_force|0-100|0-100|brightness of the chosen color
 light-watch|led_surveiller|0-100|0-100|brightness of "keep an eye on it" (yellow)
@@ -75,30 +77,30 @@ help_all() { cat <<'U'
 Usage: beretos <command> [options]
 
 Everyday
-  status                     health, network, storage, temperatures
-  run <program.exe>          start a Windows program
-  app                        install, update, remove and start applications
-  wifi                       list networks, connect, forget
-  update                     try a new version, go back to the previous one
-  sleep                      sleep now, or after some idle time
-  light                      front light of the machine
+  status        health, network, storage, temperatures
+  run           start a Windows program (.exe, .msi)
+  app           install, update, remove and start applications
+  wifi          list networks, connect, forget
+  update        try a new version, go back to the previous one
+  sleep         sleep now, or after some idle time
+  light         front light of the machine
 
 Machine
-  config                     every setting, and ready-made profiles
-  desktop                    turn the graphical desktop on or off
-  disk                       list disks, prepare one
-  bios                       read or change firmware settings
-  flame                      flame graphs: memory, disk, processor, wakeups
+  config        every setting, and ready-made profiles
+  desktop       turn the graphical desktop on or off
+  disk          list disks, prepare one
+  bios          read or change firmware settings
+  flame         see what uses memory, disk or processor, as a graph
 
 Access
-  access                     who can connect, to do what, until when
-  firewall                   which ports are open
-  permissions <program.exe>  what a Windows program may use
-  ai                         host a language model on this machine
+  access        who can connect, to do what, until when
+  firewall      which ports are open
+  permissions   what a Windows program may use
+  ai            host a language model on this machine
+  tools         run a command of the software library (gcc, python3, vim...)
 
-  tools [command]            run a command of the software library (gcc, python3, vim...)
-
-"beretos help <command>" shows its options and examples.
+Example: beretos flame
+Options and examples of a command: beretos help <command>
 U
 }
 help_one() {
@@ -211,12 +213,14 @@ Usage: beretos bios list [word]
 U
 	;;
 	flame) cat <<'U'
-Usage: beretos flame memory
-       beretos flame disk <folder>
+Usage: beretos flame [memory]
+       beretos flame disk [folder]
        beretos flame cpu [--pid <pid>] [--seconds <n>]
        beretos flame wakeups [--seconds <n>]
 
-  --output <file.svg>   draw it; without it, prints folded stacks or a table
+Draws in the terminal: each block is as wide as its share. In a pipe or a file, plain text (folded stacks for cpu).
+
+  --output <file.svg>   write a picture instead, to open in Firefox
 
 Example: beretos flame cpu --seconds 10 --output cpu.svg
 U
@@ -427,7 +431,7 @@ bios() {
 	case $a in list) beretos-bios liste "$@" ;; set) beretos-bios regler "$@" ;; restore) beretos-bios restaurer "$@" ;; *) bad "unknown action '$a'" ;; esac
 }
 flame() {
-	a=${1:-}; need "memory, disk, cpu or wakeups" "$a"; shift
+	a=${1:-memory}; [ $# = 0 ] || shift
 	o= p= t= d=
 	while [ $# -gt 0 ]; do
 		case $1 in
@@ -440,11 +444,12 @@ flame() {
 	done
 	case $a in
 	memory) set -- memoire ;;
-	disk) need "the folder" "$d"; set -- disque "$d" ;;
+	disk) d=${d:-/data}; [ -d "$d" ] || die "no such folder: $d"; set -- disque "$d" ;;
 	cpu) set -- cpu ${p:+-p "$p"} ${t:+-t "$t"} ;;
 	wakeups) set -- reveils ${t:+-t "$t"} ;;
 	*) bad "memory, disk, cpu or wakeups" ;;
 	esac
+	case $a in cpu | wakeups) ! color_on 1 || printf '\033[90mMeasuring for %s seconds...\033[0m\n' "${t:-5}" >&2 ;; esac
 	beretos-flamme "$@" ${o:+"$o"}
 }
 ai() {

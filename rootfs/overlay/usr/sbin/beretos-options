@@ -16,6 +16,7 @@ image|disque memoire|disque|programmes du systeme : sur le disque interne (48 Mo
 ia|oui lecture non|oui|acces d'une IA par beretos-mcp : complet, lecture seule, aucun
 gov|powersave performance|powersave|processeur : economie et silence, ou frequence maximale
 veille|non MINUTES|non|mise en veille apres ce temps sans activite (bureau coupe, aucun conteneur)
+suggestions|oui non|oui|suite probable de la commande, en grise, dans le Terminal du bureau
 led|auto non blanc bleu vert cyan jaune rose rouge|auto|voyant : auto = eteint si tout va bien ; une couleur = allume en continu ; une alerte passe devant
 led_force|0-100|100|intensite de la couleur choisie
 led_surveiller|0-100|20|intensite du jaune (a surveiller) ; 0 = ne pas le montrer
@@ -51,7 +52,7 @@ appliquer() { # tout de suite quand c'est possible, sinon le dit
 	exe) /usr/lib/beretos/exe.sh "$2" ;;
 	gov) for g in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do [ ! -w "$g" ] || echo "$2" > "$g"; done ;;
 	api | sante) p=$(pgrep -f '^gardien garde') && kill $p; : ;; # relance aussitot avec les nouveaux reglages
-	ia) ;;
+	ia | suggestions) ;; # relus a chaque usage
 	led | led_*) beretos-led tour || : ;;
 	*) echo "$1 : au prochain demarrage" ;;
 	esac

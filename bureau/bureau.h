@@ -25,7 +25,7 @@ Rect intersect(Rect a, Rect b);
 Rect unite(Rect a, Rect b);
 
 // --- gfx.c : dessin logiciel -------------------------------------------------
-enum { F_REG, F_BOLD, F_MONO, F_ICON, F_COUNT };
+enum { F_REG, F_BOLD, F_MONO, F_ICON, F_COUNT, F_MONOB }; // F_MONOB : F_MONO epaissie, sans police de plus en memoire
 extern int gfx_ui_scale; // taille des polices de l'interface, en 64e du corps demande
 enum { LEFT, CENTER, RIGHT };
 enum { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
@@ -246,6 +246,9 @@ void sys_sample(void);
 float sys_last(int series);
 extern int power_mode; // 0 silencieux, 1 equilibre, 2 performance
 void power_mode_set(int m);
+extern bool power_elan;
+void power_boost(void); // geste de l'utilisateur : pleine vitesse un court instant
+int power_timeout(void);
 typedef struct { int pid; char name[40]; float cpu; long rss; uint64_t ticks; bool kernel; int ppid, sid, tty; float io; uint64_t iob; } Proc; // io : octets/s lus et ecrits
 int sys_procs(Proc **out); // trie par processeur puis memoire
 void fmt_pct(char *buf, size_t n, double v);

@@ -10,6 +10,8 @@ Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini P
 
 Tout se fait avec `beretos` (en anglais). Tapez-la dans l'application Terminal du bureau, ou par SSH depuis un autre ordinateur (`ssh root@<adresse>`) : c'est la même commande. `beretos help` montre la liste, `beretos help <commande>` explique, et la touche Tab complète les commandes, les options et les noms. L'affichage est en couleur dans un terminal, sans couleur dans un tube ; `NO_COLOR=1` les coupe.
 
+Dans le Terminal du bureau, la suite probable de la commande s'affiche en gris pendant la frappe, d'après votre historique, les fichiers et `beretos`. Tab ou la flèche droite l'accepte, Maj+Tab garde la complétion habituelle de Bash, et `beretos config suggestions off` la coupe.
+
 ```sh
 beretos status                                                  # santé, réseau, stockage, températures
 beretos config                                                  # tous les réglages
@@ -49,6 +51,8 @@ beretos ai start Qwen/Qwen3-0.6B-GGUF:Q8_0
 **Un programme Windows ne reçoit que ce dont il se sert.** Avant de le lancer, passerelle regarde ce qu'il demande et coupe le réseau, le son, la 3D ou le lancement d'autres programmes s'il n'en a pas l'usage. Chaque permission se change dans Paramètres ou avec `beretos permissions`.
 
 **Les réglages du BIOS depuis le système.** `beretos bios` montre chaque réglage avec son nom, sa valeur et ses choix, et peut en changer un après sauvegarde. La lecture marche sur la machine d'essai ; l'écriture n'a été essayée que sur une copie de ses variables.
+
+**La pleine vitesse seulement quand vous agissez.** Une application qui dessine image par image laisse des pauses, et le processeur reste alors à mi-vitesse. Le bureau demande la pleine vitesse pendant les deux secondes qui suivent un clic, une touche ou la molette, puis revient à l'économie. Mesuré avec Discord sur la machine d'essai : 1,3 à 1,8 GHz avant, 3,4 GHz après une touche, et 42 % de temps processeur en moins pour le même travail à pleine vitesse. Une fenêtre entièrement recouverte ne reçoit plus que 2 demandes d'image par seconde au lieu de 60.
 
 **Une mémoire dont on connaît chaque morceau.** `beretos flame` dessine la mémoire physique en flame graph, y compris ce que `free` ne montre jamais : description des pages, tables du démarrage, tampons, mémoire graphique. Il a guidé la version 0.9.4, passée de 721 à 614 Mo de RAM physique sur la machine d'essai de 16 Go (`free` : de 148 à 111 Mo, bureau et un conteneur en marche). Le système quitte la mémoire pour le disque interne quelques secondes après le démarrage, et le swap compressé commence petit puis grandit seulement quand la mémoire manque.
 

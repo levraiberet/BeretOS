@@ -49,12 +49,12 @@ ls *.c | xargs -P 8 -I{} gcc -c $F -std=gnu17 -Wall -Wextra -Wno-format-truncati
 gcc $F $L -o beretos-bureau *.o -l:libturbojpeg.a -l:libwayland-server.a -l:libffi.a -l:libvterm.a -l:libxkbcommon.a -l:libfreetype.a -l:libpng16.a -l:libz.a -l:libbz2.a -l:libbrotlidec.a -l:libbrotlicommon.a -ldrm -lm -pthread
 python3 -I icones.py
 mkdir -p /polices; cp polices/*.ttf /polices/ # Selawik et Fluent, fabriquees par polices/faire.py
-if [ ! -e /polices/v4 ]; then
+if [ ! -e /polices/v5 ]; then
 	mkdir -p /polices
 	U="U+20-7E,U+A0-FF,U+152,U+153,U+178,U+3C0,U+2010-2026,U+20AC,U+2190-2193,U+2212,U+221A"
-	pyftsubset "$(find /usr/share/fonts -name 'JetBrainsMonoNL-Regular.ttf' -o -name 'JetBrainsMono-Regular.ttf' | head -1)" --unicodes="$U,U+2500-259F,U+25A0-25FF,U+2713,U+2717" --output-file=/polices/mono.ttf
+	pyftsubset "$(find /usr/share/fonts -name 'JetBrainsMonoNL-Regular.ttf' -o -name 'JetBrainsMono-Regular.ttf' | head -1)" --unicodes="$U,U+2500-259F,U+25A0-25FF,U+2713,U+2717,U+276F" --output-file=/polices/mono.ttf
 	xkbcli compile-keymap --layout fr,us --variant , > /polices/clavier.xkb
-	touch /polices/v4
+	touch /polices/v5
 fi
 M
 if [ ! -e "$SDK/usr/include/va/va.h" ]; then # en-tetes de libva, pour l'aide JPEG

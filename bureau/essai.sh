@@ -10,9 +10,12 @@ cp "$SC" "$SDK/essai/scenario"
 cp "$(dirname "$0")"/essai-*.py "$SDK/essai/"
 mkdir -p "$SDK/src/decode"; cp "$(dirname "$0")/decode/decode.c" "$SDK/src/decode/"; [ -f "$HOME/beretos/v.mp4" ] && { ln -f "$HOME/beretos/v.mp4" "$SDK/essai/v.mp4" 2>/dev/null || cp "$HOME/beretos/v.mp4" "$SDK/essai/v.mp4"; }
 unshare -Ur --map-root-user chroot "$SDK" gcc -O2 -o /essai/decode /src/decode/decode.c -l:libturbojpeg.a
-if [ "${3:-}" = essai-chaos.py ] || [ "${3:-}" = essai-gel.py ] || [ "${3:-}" = essai-fuite.py ] || [ "${3:-}" = essai-cache.py ]; then # le client Wayland deraisonnable
+if [ "${3:-}" = essai-chaos.py ] || [ "${3:-}" = essai-gel.py ] || [ "${3:-}" = essai-fuite.py ] || [ "${3:-}" = essai-cache.py ] || [ "${3:-}" = essai-suggestion.py ]; then # le client Wayland deraisonnable
 	cp "$(dirname "$0")/decode/essai-wl.c" "$SDK/src/decode/"
 	unshare -Ur --map-root-user chroot "$SDK" sh -c 'cd /src/decode && X=/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml && wayland-scanner client-header $X xdg-shell-c.h && wayland-scanner private-code $X xdg-shell-c.c && D=/usr/share/wayland-protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml && wayland-scanner client-header $D deco-c.h && wayland-scanner private-code $D deco-c.c && gcc -g -Wall -Wextra -o /essai/essai-wl essai-wl.c xdg-shell-c.c deco-c.c -lwayland-client'
+fi
+if [ "${3:-}" = essai-suggestion.py ]; then # un vrai bash, celui des logiciels (atelier)
+	R=${HOME:?}/beretos/atelier/racine; cp "$R/bin/bash" "$SDK/essai/"; cp "$R"/usr/lib/libreadline.so.8 "$R"/usr/lib/libncursesw.so.6 "$SDK/usr/lib/"
 fi
 cat > "$SDK/essai/run.py" <<'P'
 import os, socket, struct, subprocess, sys, time, zlib
