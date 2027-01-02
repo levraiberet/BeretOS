@@ -19,13 +19,16 @@ mount -t securityfs securityfs /sys/kernel/security 2>/dev/null
 mount -t bpf bpf /sys/fs/bpf 2>/dev/null
 mount -o rshared none /
 ln -sf /proc/self/fd /dev/fd
-mkdir -p /run/beretos /run/lock /var/log /var/tmp
+mkdir -p /run/beretos/reseau /run/wpa /run/lock /var/log /var/tmp
+# Ce qu'ecrivent les services du reseau (compte 101, borne.c) est a part ; les autres le lisent aux noms habituels.
+: > /etc/resolv.conf; chown 101:102 /run/beretos/reseau /run/wpa /etc/resolv.conf; chmod 750 /run/wpa
+for f in server wifi.nom; do ln -sf reseau/$f /run/beretos/$f; done
 dmesg -n 5
 log "BeretOS $(cat /etc/beretos-version) : demarrage"
 
 # Modules (seulement si le noyau en livre ; sinon tout est integre).
 if [ -d "/lib/modules/$(uname -r)" ]; then
-	for m in $(cat /etc/modules); do modprobe -q "$m"; done
+	modprobe -qa $(cat /etc/modules) # un seul processus pour toute la liste
 	find /sys/devices -name modalias -exec cat {} + 2>/dev/null | sort -u |
 		xargs modprobe -qab 2>/dev/null
 fi
@@ -42,7 +45,7 @@ for c in $(cat /sys/fs/cgroup/cgroup.controllers); do
 	echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || log "cgroup : controleur $c refuse"
 done
 
-supervise syslogd syslogd -n -O /var/log/messages -s 1024 -b 1
+supervise syslogd borne journal syslogd -n -O /var/log/messages -s 1024 -b 1
 # Turbo coupe : ce mini PC se fige des 3,6 GHz sur certains calculs a quatre fils (stress-ng dither), sous Ubuntu aussi ;
 # stable a 3,5 GHz. beretos.turbo=oui sur la ligne du noyau pour le remettre.
 ! carte_fragile || [ "$(cmdline_opt turbo)" = oui ] || echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null
@@ -54,7 +57,7 @@ supervise syslogd syslogd -n -O /var/log/messages -s 1024 -b 1
 /usr/lib/beretos/storage.sh &
 /usr/lib/beretos/net.sh &
 /usr/lib/beretos/sshd.sh &
-( wait_file /run/beretos/storage.ready; [ ! -f /data/beretos/parefeu ] || beretos-parefeu appliquer; beretos-affichage demarrage; wifi demarrage ) &
+( wait_file /run/beretos/storage.ready; cable_lire; [ ! -f /data/beretos/parefeu ] || beretos-parefeu appliquer; beretos-affichage demarrage; wifi demarrage ) &
 supervise veille beretos-veille garde
 supervise acpid acpid -f
 # NTP continu (serveur DHCP, plus le pool si un DNS existe), une fois l'heure traitee.
@@ -62,7 +65,7 @@ supervise acpid acpid -f
   s=$(cat /run/beretos/server 2>/dev/null)
   peers=${s:+-p $s}
   grep -q nameserver /etc/resolv.conf && peers="$peers -p pool.ntp.org"
-  supervise ntpd ntpd -n $peers
+  supervise ntpd borne heure ntpd -n $peers
   wait ) &
 # Conteneurs restart=always et unless-stopped : apres l'heure (30 s au plus) et le stockage.
 ( i=0

@@ -1,0 +1,477 @@
+#!/bin/sh
+# beretos : the one command of the system. "beretos help" lists everything, "beretos help <command>" explains one.
+# It only reads its arguments and calls the tools in /usr/sbin ; nothing keeps running.
+. "${BERETOS_COMMON:-/usr/lib/beretos/common.sh}"
+die() { echo "beretos: $*" >&2; exit 1; }
+bad() { echo "beretos: $*" >&2; echo "Try: beretos help $CMD" >&2; exit 2; }
+need() { [ -n "${2:-}" ] || bad "$1 is missing"; }
+none() { [ $# = 0 ] || bad "unexpected argument: $1"; }
+number() { case $2 in '' | *[!0-9]*) bad "$1 must be a number, not '$2'" ;; esac; }
+
+# --- settings: public name | tool name | public values | tool values (same order) | meaning ---------------------------------
+settings() { cat <<'L'
+desktop|bureau|on off|oui non|graphical desktop; without it, everything is done over SSH
+sound|son|on off|oui non|audio drivers and output
+preload|precharge|on off|oui non|keep Firefox ready in memory (given back when a program needs it)
+exe|exe|on off|oui non|let the kernel start Windows programs directly
+docker-api|api|on off|oui non|Docker API on /run/docker.sock, started on first use
+healthchecks|sante|on off|oui non|run container health checks
+container-db|base|memory disk|memoire disque|Podman database: memory is faster, saved to disk within 3 s
+system-files|image|disk memory|disque memoire|system programs: on the internal disk (48 MB less RAM) or in memory
+ai-access|ia|full read-only off|oui lecture non|what an AI connected through beretos-mcp may do
+cpu|gov|quiet fast|powersave performance|processor: power saving and silence, or top frequency
+sleep|veille|off MINUTES|non MINUTES|sleep after this many idle minutes (desktop off, no container)
+light|led|auto off white blue green cyan yellow pink red|auto non blanc bleu vert cyan jaune rose rouge|front light; auto: off while all is well
+light-level|led_force|0-100|0-100|brightness of the chosen color
+light-watch|led_surveiller|0-100|0-100|brightness of "keep an eye on it" (yellow)
+light-problem|led_probleme|0-100|0-100|brightness of "problem" (red)
+light-critical|led_critique|0-100|0-100|brightness of "critical" (blinking red)
+light-effect|led_effet|fade blink steady|fondu clignote fixe|how a problem is shown
+L
+}
+row() { settings | grep "^$1|" || { echo "beretos: unknown setting '$1' (see: beretos config)" >&2; return 1; }; }
+col() { echo "$1" | cut -d'|' -f"$2"; }
+swap() { # swap value "from list" "to list" : the word at the same place, or the value itself
+	_v=$1 _to=$3 _n=1
+	for _w in $2; do [ "$_w" != "$_v" ] || { echo "$_to" | cut -d' ' -f$_n; return; }; _n=$((_n + 1)); done
+	echo "$_v"
+}
+get() { _r=$(row "$1") || return 1; swap "$(beretos-options "$(col "$_r" 2)")" "$(col "$_r" 4)" "$(col "$_r" 3)"; }
+put() {
+	_r=$(row "$1") || exit 2
+	_ok=; for _w in $(col "$_r" 3); do case $_w in MINUTES | 0-100) case $2 in '' | *[!0-9]*) ;; *) _ok=1 ;; esac ;; "$2") _ok=1 ;; esac; done
+	[ -n "$_ok" ] || die "$1 accepts: $(col "$_r" 3 | sed 's/ /, /g')"
+	_m=$(beretos-options "$(col "$_r" 2)" "$(swap "$2" "$(col "$_r" 3)" "$(col "$_r" 4)")" 2>&1) || die "could not change $1: $_m"
+	case $_m in *demarrage*) echo "$1 = $2 (after the next restart)" ;; *) echo "$1 = $2" ;; esac
+}
+
+# --- help --------------------------------------------------------------------------------------------------------------------
+help_all() { cat <<'U'
+Usage: beretos <command> [options]
+
+Everyday
+  status                     health, network, storage, temperatures
+  run <program.exe>          start a Windows program
+  app                        install, update, remove and start applications
+  wifi                       list networks, connect, forget
+  update                     try a new version, go back to the previous one
+  sleep                      sleep now, or after some idle time
+  light                      front light of the machine
+
+Machine
+  config                     every setting, and ready-made profiles
+  desktop                    turn the graphical desktop on or off
+  disk                       list disks, prepare one
+  bios                       read or change firmware settings
+  flame                      flame graphs: memory, disk, processor, wakeups
+
+Access
+  access                     who can connect, to do what, until when
+  firewall                   which ports are open
+  permissions <program.exe>  what a Windows program may use
+  ai                         host a language model on this machine
+
+  tools [command]            run a command of the software library (gcc, python3, vim...)
+
+"beretos help <command>" shows its options and examples.
+U
+}
+help_one() {
+	case $1 in
+	status) cat <<'U'
+Usage: beretos status
+U
+	;;
+	run) cat <<'U'
+Usage: beretos run [options] <program.exe | package.msi> [arguments]
+
+  --no-network      no network for this launch
+  --no-sound        no sound
+  --no-gamepads     no game controllers
+  --no-downloads    hide the Downloads folder
+  --inspect         do not run it: say whether it can work, and what is missing
+
+Example: beretos run --no-network setup.exe
+To change a permission for good, see: beretos help permissions
+U
+	;;
+	permissions) cat <<'U'
+Usage: beretos permissions <program.exe> [--network V] [--sound V] [--gamepads V] [--downloads V]
+
+V is on, off or auto. Without option, shows the current permissions.
+auto: everything the program uses; the network is cut when the program cannot use it.
+For an installed program, the choice covers every .exe of its folder.
+
+Example: beretos permissions "/data/windows/Program Files/Notes/notes.exe" --network off
+U
+	;;
+	app) cat <<'U'
+Usage: beretos app list
+       beretos app install <id>
+       beretos app start <id> [files]
+       beretos app update [id]        all of them without id
+       beretos app remove <id>        documents and settings are kept
+U
+	;;
+	wifi) cat <<'U'
+Usage: beretos wifi list
+       beretos wifi status
+       beretos wifi connect <network> [--password]    --password asks for it, or reads it from standard input
+       beretos wifi forget <network>
+       beretos wifi off
+
+Example: beretos wifi connect "My network" --password
+U
+	;;
+	update) cat <<'U'
+Usage: beretos update status
+       beretos update try [image.efi] [--restart]   check the signature, then start once on the new version
+       beretos update rollback [--restart]          go back to the previous version
+
+A new version is kept only if it starts well. Otherwise the next start is on the old one.
+U
+	;;
+	sleep) cat <<'U'
+Usage: beretos sleep now [--wake-in <seconds>]
+       beretos sleep after <minutes>     when nothing is in use
+       beretos sleep never
+       beretos sleep status
+U
+	;;
+	light) cat <<'U'
+Usage: beretos light                       state, and why
+       beretos light set <color> [--always]   until "clear" or a restart; --always keeps it
+       beretos light clear                 end of the request
+       beretos light auto                  off while all is well (default)
+       beretos light off                   never lit, even for a problem
+       beretos light brightness <0-100> [--for watch|problem|critical]
+       beretos light effect fade|blink|steady    how a problem is shown
+       beretos light test                  every alert, then every color
+
+Colors: red yellow green cyan blue pink white. A problem always comes first.
+U
+	;;
+	config) cat <<'U'
+Usage: beretos config                      every setting
+       beretos config <setting>            one value
+       beretos config <setting> <value>    change it
+       beretos config --profile minimal|server|ai|desktop
+
+Example: beretos config preload off
+U
+	;;
+	desktop) cat <<'U'
+Usage: beretos desktop on|off|status
+
+The choice is kept after a restart. BeretOS.exe turns the desktop back on when it connects.
+U
+	;;
+	disk) cat <<'U'
+Usage: beretos disk list
+       beretos disk format <disk> --erase [--secondary]    ERASES the whole disk
+       beretos disk label <partition> main|secondary       rename without erasing (ext4)
+       beretos disk install-image <file.efi> <sha256>      put a system image on the boot partition
+
+--secondary: extra storage, mounted on /mnt/bulk
+U
+	;;
+	bios) cat <<'U'
+Usage: beretos bios list [word]
+       beretos bios set <setting> <value> [--expert]    after a backup
+       beretos bios restore <file>
+U
+	;;
+	flame) cat <<'U'
+Usage: beretos flame memory
+       beretos flame disk <folder>
+       beretos flame cpu [--pid <pid>] [--seconds <n>]
+       beretos flame wakeups [--seconds <n>]
+
+  --output <file.svg>   draw it; without it, prints folded stacks or a table
+
+Example: beretos flame cpu --seconds 10 --output cpu.svg
+U
+	;;
+	access) cat <<'U'
+Usage: beretos access list
+       beretos access add <name> --role <role> [--for <time>] [--key <file.pub>]
+       beretos access change <name> --role <role> [--for <time>]
+       beretos access remove <name>
+
+Roles: admin              everything
+       ai                 the tools of beretos-mcp only
+       read-only          the tools of beretos-mcp that change nothing
+       container:<name>   inside this container only
+Time:  30m, 12h, 7d; without --for, until "remove". Without --key, the key is read from standard input.
+
+Example: beretos access add alice --role container:web --for 7d --key alice.pub
+U
+	;;
+	firewall) cat <<'U'
+Usage: beretos firewall status
+       beretos firewall on|off
+       beretos firewall allow <port>[/tcp|/udp] [--from <address or network>]
+       beretos firewall close <port>[/tcp|/udp] [--from <address or network>]
+
+Nothing enters except what is allowed here. SSH always stays open. Published container ports are not filtered.
+
+Example: beretos firewall allow 8080 --from 192.168.0.0/16
+U
+	;;
+	ai) cat <<'U'
+Usage: beretos ai start <Hugging Face repository[:quantization] | file.gguf> [options]
+       beretos ai status|stop|logs|benchmark|key
+
+  --gpu             Intel graphics through Vulkan (compare with "benchmark")
+  --public          reachable from other machines, with a required key
+  --context <n>     context size in tokens (4096)
+  --idle <seconds>  free the memory of the model after this time without request (600)
+U
+	;;
+	tools) cat <<'U'
+Usage: beretos tools                 a terminal with the software library
+       beretos tools <command> [arguments]
+
+Example: beretos tools python3 script.py
+U
+	;;
+	*) echo "beretos: unknown command '$1'" >&2; help_all >&2; exit 2 ;;
+	esac
+}
+
+# --- commands ----------------------------------------------------------------------------------------------------------------
+role() { case $1 in admin) echo admin ;; ai) echo ia ;; read-only) echo lecture ;; container:?*) echo "conteneur:${1#*:}" ;; *) bad "unknown role '$1'" ;; esac; }
+color() { swap "$1" "red yellow green cyan blue pink white" "rouge jaune vert cyan bleu rose blanc"; }
+restart() { if [ -n "$1" ]; then echo "Restarting."; reboot; else echo "Ready. Restart to continue: reboot"; fi; }
+
+status() {
+	none "$@"
+	ms=$(cat /run/beretos/boot_ms 2>/dev/null)
+	h=$(cat /run/beretos/health 2>/dev/null || echo starting); case $h in ok*) h=healthy ;; echec*) h="PROBLEM: ${h#*: }" ;; esac
+	c=$(cat /run/beretos/clock 2>/dev/null); case $c in none) c="NOT SET" ;; '') c="not set yet" ;; *) c="set by $c" ;; esac
+	s=$(cat /run/beretos/storage 2>/dev/null); case $s in disque) s="internal disk" ;; *) s="memory only, nothing is kept after a restart" ;; esac
+	echo "BeretOS       $(cat /etc/beretos-version) (kernel $(uname -r))"
+	echo "Health        $h"
+	echo "Running for   $(awk '{printf "%dd %02dh%02d", $1/86400, $1%86400/3600, $1%3600/60}' /proc/uptime) (healthy ${ms:-?} ms after start)"
+	echo "Memory        $(free -m | awk '/^Mem/ {printf "%d MB used of %d", $3, $2}')"
+	for i in $(ls /sys/class/net); do
+		[ -e "/sys/class/net/$i/device" ] || continue
+		a=$(ip -4 -o addr show dev "$i" 2>/dev/null | awk '{print $4; exit}'); [ -z "$a" ] || printf 'Network       %s %s\n' "$i" "$a"
+	done
+	echo "Clock         $c"
+	echo "Storage       $s"
+	df -h /var/lib/containers /mnt/bulk 2>/dev/null | awk 'NR > 1 && !v[$1]++ {printf "              %s: %s free of %s\n", $6, $4, $2}'
+	read_temps
+	for t in "Processor:$CPU_T" "Chipset:$PCH_T" "Disk:$DISK_T"; do [ -z "${t#*:}" ] || printf '%-13s %s C\n' "${t%%:*}" "$((${t#*:} / 1000))"; done
+	n=$(podman ps -q 2>/dev/null | wc -l); echo "Containers    $n running"
+	[ "$n" = 0 ] || podman ps --format '              {{.Names}}: {{.Status}}'
+}
+config() {
+	case ${1:-} in
+	'') settings | while IFS='|' read -r n _ v _ e; do printf '%-15s %-11s %-34s %s\n' "$n" "$(get "$n")" "[$(echo "$v" | tr ' ' '|' | sed 's/auto|off|white.*/auto|off|COLOR/')]" "$e"; done ;;
+	--profile)
+		case ${2:-} in minimal) p=minimal ;; server) p=serveur ;; ai) p=ia ;; desktop) p=bureau ;; *) bad "profiles: minimal, server, ai, desktop" ;; esac
+		beretos-options profil $p > /dev/null || die "the profile was not applied"
+		echo "Profile $2 applied. Some settings wait for the next restart." ;;
+	-*) bad "unknown option '$1'" ;;
+	*) if [ $# = 1 ]; then get "$1" || exit 2; else v=$2 n=$1; shift 2; none "$@"; put "$n" "$v"; fi ;;
+	esac
+}
+wifi_() {
+	a=${1:-list}; [ $# = 0 ] || shift
+	case $a in
+	list) none "$@"
+		l=$(wifi liste) || die "no Wi-Fi card, or it does not start"; [ -n "$l" ] || { echo "No network found."; return; }
+		echo "$l" | awk -F'\t' 'BEGIN {printf "%-32s %-7s %s\n", "NETWORK", "SIGNAL", ""} { s = $2 ~ /c/ ? "connected" : $2 ~ /k/ ? "saved" : $2 ~ /e/ ? "enterprise (not supported)" : $2 ~ /s/ ? "password" : "open"; n = 2 * ($1 + 100); printf "%-32s %-7s %s\n", $3, (n > 100 ? 100 : n < 0 ? 0 : n) " %", s }' ;;
+	status) none "$@"; e=$(wifi etat); [ -n "$e" ] && printf 'Network  %s\nAddress  %s\n' "$(cat /run/beretos/wifi.nom 2>/dev/null)" "$(ip -4 -o addr show dev wlan0 2>/dev/null | awk '{print $4; exit}')" || echo "Wi-Fi is off." ;;
+	connect)
+		need "the name of the network" "${1:-}"; n=$1; shift; WIFI_CLE=
+		case ${1:-} in --password) shift
+			if [ -t 0 ]; then printf 'Password: ' >&2; stty -echo; read -r WIFI_CLE; stty echo; echo >&2; else read -r WIFI_CLE; fi ;;
+		esac
+		none "$@"; export WIFI_CLE
+		wifi joindre "$n" > /dev/null; r=$?; unset WIFI_CLE
+		case $r in 0) echo "Connected to $n." ;; 4) die "connection refused; check the password (8 to 63 characters)" ;; 5) die "no Wi-Fi card, or it does not start" ;; 6) die "connected, but the network gives no address" ;; *) die "connection failed" ;; esac ;;
+	forget) need "the name of the network" "${1:-}"; wifi oublier "$1" && echo "$1 forgotten." ;;
+	off) none "$@"; wifi coupe; echo "Wi-Fi is off." ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+firewall() {
+	a=${1:-status}; [ $# = 0 ] || shift
+	case $a in
+	status) none "$@"; beretos-parefeu etat | sed 's/^pare-feu : oui/Firewall is on. Open ports:/; s/^pare-feu : non/Firewall is off. Ports kept open when it is on:/; s/^ouvert : /  /; s/^\(  [^ ]*\) /\1 from /' ;;
+	on) none "$@"; beretos-parefeu oui && echo "Firewall is on." ;;
+	off) none "$@"; beretos-parefeu non && echo "Firewall is off." ;;
+	allow | close)
+		need "the port" "${1:-}"; p=$1 f=; shift
+		case ${1:-} in --from) need "the address" "${2:-}"; f=$2; shift 2 ;; esac
+		none "$@"
+		if [ $a = allow ]; then beretos-parefeu ouvrir "$p" ${f:+"$f"} && echo "Port $p allowed${f:+ from $f}."; else beretos-parefeu fermer "$p" ${f:+"$f"} && echo "Port $p closed${f:+ for $f}."; fi || exit 1
+		[ "$(beretos-parefeu etat | head -1)" != "pare-feu : non" ] || echo "The firewall is off: beretos firewall on" ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+access() {
+	a=${1:-list}; [ $# = 0 ] || shift
+	case $a in
+	list) none "$@"; beretos-acces | sed 's/ toujours$/ always/; s/ jusqu au / until /; s/ conteneur:/ container:/; s/ lecture  / read-only/; s/ ia  / ai  /; s/ limite a la main/ limited by hand/' ;;
+	add | change)
+		need "the name" "${1:-}"; n=$1 r= t= k=; shift
+		while [ $# -gt 0 ]; do
+			case $1 in
+			--role) need "the role" "${2:-}"; r=$(role "$2") || exit 2 ;;
+			--for) need "the time" "${2:-}"; case $2 in *[!0-9mhd]*) bad "time: 30m, 12h or 7d" ;; *d) t=${2%d}j ;; *) t=$2 ;; esac ;;
+			--key) need "the key file" "${2:-}"; [ -r "$2" ] || die "cannot read $2"; k=$2 ;;
+			*) bad "unknown option '$1'" ;;
+			esac; shift 2
+		done
+		need "--role" "$r"
+		if [ $a = change ]; then beretos-acces role "$n" "$r" ${t:+"$t"} > /dev/null
+		elif [ -n "$k" ]; then beretos-acces ajouter "$n" "$r" ${t:+"$t"} < "$k" > /dev/null
+		else [ ! -t 0 ] || echo "Paste the public key, then Enter:" >&2; beretos-acces ajouter "$n" "$r" ${t:+"$t"} > /dev/null; fi && echo "Saved: $n." ;;
+	remove) need "the name" "${1:-}"; beretos-acces retirer "$1" > /dev/null && echo "$1 can no longer connect." ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+update() {
+	a=${1:-status}; [ $# = 0 ] || shift
+	f= r=; for x in "$@"; do case $x in --restart) r=1 ;; -*) bad "unknown option '$x'" ;; *) [ -z "$f" ] || bad "unexpected argument: $x"; f=$x ;; esac; done
+	case $a in
+	status)
+		echo "Installed  $(cat /etc/beretos-version)"
+		e=$(beretos-maj etat); n=$(echo "$e" | sed -n 's/^nouvelle=//p') p=$(echo "$e" | sed -n 's/^precedente=//p')
+		echo "New        ${n:-none}"; echo "Previous   ${p:-none}" ;;
+	try) beretos-maj essai ${f:+"$f"} > /dev/null && restart "$r" ;;
+	rollback) beretos-maj retour > /dev/null && restart "$r" ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+sleep_() {
+	a=${1:-status}; [ $# = 0 ] || shift
+	case $a in
+	now) s=; case ${1:-} in --wake-in) number "the time" "${2:-}"; s=$2; shift 2 ;; esac; none "$@"; beretos-veille maintenant ${s:+"$s"} ;;
+	after) number "the time" "${1:-}"; put sleep "$1" ;;
+	never) none "$@"; put sleep off ;;
+	status) v=$(get sleep); [ "$v" = off ] && echo "Never sleeps on its own." || echo "Sleeps after $v idle minutes." ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+light() {
+	a=${1:-status}; [ $# = 0 ] || shift
+	case $a in
+	status) beretos-led | sed 's/^voyant : aucun sur cette machine/Light       none on this machine/; s/^voyant : /Light       /; s/^critique : /Critical    /; s/^problemes : /Problems    /; s/^a surveiller : /Watch       /; /^reglage/d; s/ \(rien\|aucun\)$/ none/; s/eteint/off/; s/ (anneau)//'
+		echo "Setting     $(get light), brightness $(get light-level) %" ;;
+	set) need "the color" "${1:-}"; c=$(color "$1")
+		case " red yellow green cyan blue pink white " in *" $1 "*) ;; *) bad "unknown color '$1'" ;; esac
+		if [ "${2:-}" = --always ]; then put light "$1"; else [ $# = 1 ] || bad "unexpected argument: $2"; beretos-led "$c"; fi ;;
+	clear) beretos-led fin ;;
+	auto | off) put light $a ;;
+	brightness) number "the brightness" "${1:-}"; case ${2:-} in '') put light-level "$1" ;; --for) case ${3:-} in watch | problem | critical) put "light-$3" "$1" ;; *) bad "--for watch, problem or critical" ;; esac ;; *) bad "unknown option '$2'" ;; esac ;;
+	effect) need "the effect" "${1:-}"; put light-effect "$1" ;;
+	test) beretos-led test > /dev/null ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+desktop() {
+	case ${1:-status} in
+	on | off) put desktop "$1" ;;
+	status) echo "Desktop is $(get desktop)." ;;
+	*) bad "on, off or status" ;;
+	esac
+}
+disk() {
+	a=${1:-list}; [ $# = 0 ] || shift
+	case $a in
+	list) none "$@"; beretos-disk list | sed 's/HDD (rotatif)/hard disk/; s/SSD, TRIM disponible/SSD with TRIM/; s/SSD, sans TRIM/SSD without TRIM/' ;;
+	format)
+		d= e= b=; for x in "$@"; do case $x in --erase) e=--yes ;; --secondary) b=--bulk ;; -*) bad "unknown option '$x'" ;; *) [ -z "$d" ] || bad "one disk at a time"; d=$x ;; esac; done
+		need "the disk" "$d"
+		beretos-disk init "$d" $e $b ;;
+	label) case ${2:-} in main) l=data ;; secondary) l=bulk ;; *) bad "main or secondary" ;; esac; beretos-disk label "$1" $l --yes ;;
+	install-image) [ $# = 2 ] || bad "an image and its sha256 are needed"; beretos-disk install "$1" "$2" ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+bios() {
+	a=${1:-list}; [ $# = 0 ] || shift
+	case $a in list) beretos-bios liste "$@" ;; set) beretos-bios regler "$@" ;; restore) beretos-bios restaurer "$@" ;; *) bad "unknown action '$a'" ;; esac
+}
+flame() {
+	a=${1:-}; need "memory, disk, cpu or wakeups" "$a"; shift
+	o= p= t= d=
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--output) need "the file" "${2:-}"; o=$2; shift ;;
+		--pid) number "the process" "${2:-}"; p=$2; shift ;;
+		--seconds) number "the time" "${2:-}"; t=$2; shift ;;
+		-*) bad "unknown option '$1'" ;;
+		*) [ -z "$d" ] || bad "unexpected argument: $1"; d=$1 ;;
+		esac; shift
+	done
+	case $a in
+	memory) set -- memoire ;;
+	disk) need "the folder" "$d"; set -- disque "$d" ;;
+	cpu) set -- cpu ${p:+-p "$p"} ${t:+-t "$t"} ;;
+	wakeups) set -- reveils ${t:+-t "$t"} ;;
+	*) bad "memory, disk, cpu or wakeups" ;;
+	esac
+	beretos-flamme "$@" ${o:+"$o"}
+}
+ai() {
+	a=${1:-status}; [ $# = 0 ] || shift
+	case $a in
+	start)
+		need "the model" "${1:-}"; m=$1 g= u= c= i=; shift
+		while [ $# -gt 0 ]; do
+			case $1 in
+			--gpu) g=--gpu ;; --public) u=--reseau ;;
+			--context) number "the context" "${2:-}"; c=$2; shift ;;
+			--idle) number "the time" "${2:-}"; i=$2; shift ;;
+			*) bad "unknown option '$1'" ;;
+			esac; shift
+		done
+		beretos-ia lancer "$m" $g $u ${c:+--contexte "$c"} ${i:+--repos "$i"} > /dev/null && echo "Started. The first start downloads the model: beretos ai logs" ;;
+	status) beretos-ia etat | sed 's/^aucun modele lance/No model is running./; s/^pret$/Ready/; s/^en preparation$/Getting ready/; s/, memoire /, memory /; s/^modeles sur le disque :/Models on disk:/' ;;
+	stop) beretos-ia arreter > /dev/null && echo "Stopped." ;;
+	logs) beretos-ia journal ;;
+	key) beretos-ia cle ;;
+	benchmark) beretos-ia banc | sed 's/^lecture (jetons par seconde)/Reading (tokens per second)/; s/^ecriture (jetons par seconde)/Writing (tokens per second)/' ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+app() {
+	a=${1:-list}; [ $# = 0 ] || shift
+	case $a in
+	list) none "$@"; exec atelier magasin liste ;;
+	install) need "the id" "${1:-}"; exec atelier magasin installer "$1" ;;
+	remove) need "the id" "${1:-}"; exec atelier magasin retirer "$1" ;;
+	update) exec atelier magasin maj "$@" ;;
+	start) need "the id" "${1:-}"; exec atelier magasin lancer "$@" ;;
+	*) bad "unknown action '$a'" ;;
+	esac
+}
+run() {
+	for x in "$@"; do case $x in --no-network | --no-sound | --no-gamepads | --no-downloads | --inspect | --timing) ;; -*) bad "unknown option '$x'" ;; *) exec passerelle "$@" ;; esac; done
+	bad "the program is missing"
+}
+permissions() {
+	need "the program" "${1:-}"; p=$1; shift
+	while [ $# -gt 0 ]; do
+		case $1 in --network | --sound | --gamepads | --downloads) ;; *) bad "unknown option '$1'" ;; esac
+		case ${2:-} in on | off | auto) ;; *) bad "$1 on, off or auto" ;; esac
+		passerelle --permission "${1#--}=$2" "$p" || exit 1; shift 2
+	done
+	passerelle --permissions "$p" | awk -F'\t' '$1 == "program" {print $2; next} {printf "  %-11s %-4s %s\n", $1, $3, $2 != "auto" ? "your choice" : $4 == "used" ? "" : $3 == "off" ? "cut: the program does not use it" : "does not seem to use it"}'
+}
+
+CMD=${1:-help}; [ $# = 0 ] || shift
+for x in "$@"; do case $x in -h | --help) help_one "$CMD"; exit 0 ;; *) break ;; esac; done
+case $CMD in
+help | -h | --help) if [ -n "${1:-}" ]; then help_one "$1"; else help_all; fi ;;
+version | --version) cat /etc/beretos-version ;;
+status | config | firewall | access | update | light | desktop | disk | bios | flame | ai | app | run | permissions) "$CMD" "$@" ;;
+wifi | sleep) "${CMD}_" "$@" ;;
+tools) exec atelier "$@" ;;
+*) help_one "$CMD" ;;
+esac

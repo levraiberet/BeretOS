@@ -1,0 +1,22 @@
+# Propositions pour beretos.fragment, NON appliquees. Mesurees dans la machine virtuelle (qemu tcg, meme configuration que le noyau
+# du mini PC, une option apres l'autre, 3 demarrages chacune) ; les temps d'emulation ne valent que pour comparer.
+
+# 1. Controle "memoire a la fois inscriptible et executable" fait a chaque demarrage (simple diagnostic, aucune protection en moins) :
+#    entre la fin du noyau et /init, 0,60 a 0,95 s emules -> 0,003 s. Sur le mini PC ce passage prend 72 ms (1,245 -> 1,317 s).
+# CONFIG_DEBUG_WX is not set
+
+# 2. Journal du noyau 256 Ko -> 64 Ko : +2,0 Mo de memoire (MemTotal 4019460 -> 4021508 Ko). Le demarrage du mini PC tient en 64 Ko
+#    de texte mais de peu : les premiers messages disparaitraient plus tot (beretos-flamme memoire y lit les tables fixes).
+#    C'est un tampon, a decider avant d'appliquer.
+CONFIG_LOG_BUF_SHIFT=16
+
+# 3. Symboles de donnees dans /proc/kallsyms et pilote e100 (aucune carte visee) : +0,77 Mo de memoire, image -332 Ko.
+#    beretos-flamme n'utilise que les symboles de fonctions.
+# CONFIG_KALLSYMS_ALL is not set
+# CONFIG_E100 is not set
+
+# --- Non mesurable en machine virtuelle (il faut le mini PC et un redemarrage) ---------------------------------------------------
+# 4. CONFIG_DRM_I915=m, charge en tache de fond par beretos-init. Aujourd'hui le disque attend la fin de i915 (libata attend tous les
+#    travaux asynchrones lances avant lui) : SATA pret a 0,61 s, disque sda a 1,22 s, 0,2 ms apres i915 ; /init attend pareil.
+#    driver_async_probe=i915 n'y change rien. Gain attendu de l'ordre de 0,4 s sur 1,78. A verifier : bureau.sh doit attendre
+#    la puce (sinon il prendrait l'ecran simple du BIOS), et le voyant / la console pendant ce temps.

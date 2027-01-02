@@ -29,7 +29,7 @@ for _ in $(seq 1 120); do
 		tar -C "$(dirname "$SUITE")" -cf - . | s 'mkdir -p /tmp/essai; tar -C /tmp/essai -xf -'
 		until s "test -s /run/beretos/boot_ms"; do sleep 2; done
 		s "sh /tmp/essai/$(basename "$SUITE")"; r=$?
-		s 'tar -C /tmp/essai/sortie -cf - . 2>/dev/null' | tar -C "$SORTIE" -xf - 2>/dev/null
+		s 'tar -C /tmp/essai/sortie -cf - . 2>/dev/null' | tar -C "$SORTIE" -xf - 2>/dev/null || true # une suite peut ne rien laisser
 		exit $r
 	fi
 	kill -0 $Q 2>/dev/null || { echo "RATE : la VM s'est arretee"; tail -c 1500 "$W/serie"; exit 1; }

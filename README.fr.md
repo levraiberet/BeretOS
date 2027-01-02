@@ -6,9 +6,22 @@ Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini P
 
 > Projet personnel et expérimental. La version 0.9 tourne sur un vrai mini PC et démarre dans des machines virtuelles qui émulent des PC Intel et AMD. Le reste du matériel n'a pas été essayé. Ne remplacez pas votre système de tous les jours.
 
+## Une seule commande
+
+Tout se fait avec `beretos` (en anglais). `beretos help` montre la liste, `beretos help <commande>` explique.
+
+```sh
+beretos status                                                  # santé, réseau, stockage, températures
+beretos config                                                  # tous les réglages
+beretos config --profile minimal                                # ou server, ai, desktop
+beretos wifi connect "Mon réseau" --password                    # demande la clé
+beretos run --no-network outil.exe                              # un programme Windows, sans réseau
+beretos access add alice --role container:web --for 7d --key alice.pub
+```
+
 ## Ce qui le distingue
 
-**Les programmes Windows sont des programmes comme les autres.** Le noyau reconnaît les `.exe` : `./outil.exe` marche depuis un terminal, un script ou `find -exec`. Ni Wine, ni émulateur, ni serveur en arrière-plan, ni fichier de Microsoft : le code du programme tourne directement sur le processeur, et les fonctions Windows qu'il appelle sont écrites en C au-dessus des appels Linux (`passerelle/`, environ 60 000 lignes). Elle existe aussi [à part, pour toute distribution Linux](https://github.com/levraiberet/passerelle). Chaque programme est enfermé par des espaces de noms et seccomp, et n'est jamais administrateur.
+**Les programmes Windows sont des programmes comme les autres.** Le noyau reconnaît les `.exe` : `./outil.exe` marche depuis un terminal, un script ou `find -exec`. Ni Wine, ni émulateur, ni serveur en arrière-plan, ni fichier de Microsoft : le code du programme tourne directement sur le processeur, et les fonctions Windows qu'il appelle sont écrites en C au-dessus des appels Linux (`passerelle/`, environ 100 000 lignes). Elle existe aussi [à part, pour toute distribution Linux](https://github.com/levraiberet/passerelle). Chaque programme est enfermé par des espaces de noms et seccomp, et n'est jamais administrateur.
 
 **Des conteneurs sans démon ni systemd.** `gardien`, un programme de 26 Ko qui dort au repos, remplace les deux : il ouvre l'API Docker à la demande, lance les vérifications de santé, remet les conteneurs en marche après un redémarrage et garde la base de Podman en mémoire, avec une copie atomique sur le disque.
 
@@ -18,31 +31,29 @@ Un petit système Linux pour tous les PC x86-64, réglé d'abord pour les mini P
 claude mcp add beretos -- ssh root@<adresse> beretos-mcp
 ```
 
-`beretos-ia` héberge un modèle local derrière une API compatible OpenAI et rend sa mémoire quand il ne sert pas :
+`beretos ai` héberge un modèle local derrière une API compatible OpenAI et rend sa mémoire quand il ne sert pas :
 
 ```sh
-beretos-ia lancer Qwen/Qwen3-0.6B-GGUF:Q8_0
+beretos ai start Qwen/Qwen3-0.6B-GGUF:Q8_0
 ```
 
 **Son propre bureau.** `bureau/` est un seul programme C : compositeur Wayland, barre des tâches, menu Démarrer, fichiers, paramètres, magasin et une quinzaine d'applications, dessinés sans carte graphique.
 
-**On ne paie que ce qu'on active.** `beretos-options` montre tous les réglages. Une option coupée ne laisse ni programme en marche, ni module chargé.
+**On ne paie que ce qu'on active.** `beretos config` montre tous les réglages. Une option coupée ne laisse ni programme en marche, ni module chargé.
 
-```sh
-beretos-options                  # la liste
-beretos-options profil minimal   # ou serveur, ia, bureau
-beretos-options exe non          # un seul réglage
-```
+**Des accès par rôle, avec une date de fin.** `beretos access` donne à chaque clé SSH un rôle : tout, outils d'IA seulement, lecture seule, ou un seul conteneur. C'est `sshd` qui fait respecter le rôle et la date : aucun programme de plus.
 
-**Des accès par rôle, avec une date de fin.** `beretos-acces` donne à chaque clé SSH un rôle : tout, outils d'IA seulement, lecture seule, ou un seul conteneur. C'est `sshd` qui fait respecter le rôle et la date : aucun programme de plus.
+**Des services aux droits limités.** Le Wi-Fi et le DHCP tournent sous un compte à part, avec trois droits seulement ; l'heure et le journal en gardent un au plus. Aucun ne peut lire vos données ni arrêter un autre programme.
 
-**Les réglages du BIOS depuis le système.** `beretos-bios` montre chaque réglage avec son nom, sa valeur et ses choix, et peut en changer un après sauvegarde. La lecture marche sur la machine d'essai ; l'écriture n'a été essayée que sur une copie de ses variables.
+**Un programme Windows ne reçoit que ce dont il se sert.** Avant de le lancer, passerelle regarde ce qu'il demande et coupe le réseau, le son, la 3D ou le lancement d'autres programmes s'il n'en a pas l'usage. Chaque permission se change dans Paramètres ou avec `beretos permissions`.
 
-**Une mémoire dont on connaît chaque morceau.** `beretos-flamme` dessine la mémoire physique en flame graph, y compris ce que `free` ne montre jamais : description des pages, tables du démarrage, tampons, mémoire graphique. Il a guidé la version 0.9.4, passée de 721 à 614 Mo de RAM physique sur la machine d'essai de 16 Go (`free` : de 148 à 111 Mo, bureau et un conteneur en marche). Le système quitte la mémoire pour le disque interne quelques secondes après le démarrage, et le swap compressé commence petit puis grandit seulement quand la mémoire manque.
+**Les réglages du BIOS depuis le système.** `beretos bios` montre chaque réglage avec son nom, sa valeur et ses choix, et peut en changer un après sauvegarde. La lecture marche sur la machine d'essai ; l'écriture n'a été essayée que sur une copie de ses variables.
+
+**Une mémoire dont on connaît chaque morceau.** `beretos flame` dessine la mémoire physique en flame graph, y compris ce que `free` ne montre jamais : description des pages, tables du démarrage, tampons, mémoire graphique. Il a guidé la version 0.9.4, passée de 721 à 614 Mo de RAM physique sur la machine d'essai de 16 Go (`free` : de 148 à 111 Mo, bureau et un conteneur en marche). Le système quitte la mémoire pour le disque interne quelques secondes après le démarrage, et le swap compressé commence petit puis grandit seulement quand la mémoire manque.
 
 **Le même bureau dans un jeu.** `bureau/moteur/` construit le bureau en bibliothèque C : le jeu lui donne le temps, la souris et le clavier, et reçoit une image à poser sur un écran de sa scène. En 1280x720, le programme d'essai utilise 10 Mo en tout. Pour l'instant sous Linux seulement, sans terminal, lecteur multimédia, son ni programmes extérieurs ; Windows, WebAssembly et les modules pour moteurs de jeu restent à faire.
 
-**Un voyant d'état.** Sur les NUC6 et NUC7 d'Intel, l'anneau reste éteint quand tout va bien, puis passe au jaune faible, au rouge en fondu ou au rouge clignotant selon la gravité. Couleurs et intensités se règlent avec `beretos-led`.
+**Un voyant d'état.** Sur les NUC6 et NUC7 d'Intel, l'anneau reste éteint quand tout va bien, puis passe au jaune faible, au rouge en fondu ou au rouge clignotant selon la gravité. Couleurs et intensités se règlent avec `beretos light`.
 
 ## Mesures, essai, matériel
 

@@ -25,7 +25,7 @@ CMDLINE=${CMDLINE:-}
 if [ -z "$OUT" ]; then
     if [ -n "$INITRAMFS$CMDLINE" ]; then OUT=$BASE/out/integre; else OUT=$BASE/out; fi
 fi
-JOBS=${JOBS:-12}
+JOBS=${JOBS:-$(( ($(nproc) + 1) / 2 ))}   # half the cores: the build machine must stay reachable
 SRC=$WORK/src/linux-$KVER
 # Un repertoire d'objets par variante ; les appels avec INITRAMFS/CMDLINE reutilisent les objets.
 O=$WORK/build-$MARCH

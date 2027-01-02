@@ -13,7 +13,7 @@ usage : beretos-ia lancer <depot Hugging Face[:quantification] | fichier.gguf> [
 U
 	exit 2
 }
-die() { echo "beretos-ia : $*" >&2; exit 1; }
+die() { echo "beretos ai: $*" >&2; exit 1; }
 coeurs() { # coeurs physiques : au-dela, les fils se genent pour ce calcul
 	sort -u /sys/devices/system/cpu/cpu[0-9]*/topology/core_cpus_list 2>/dev/null | wc -l
 }
@@ -28,7 +28,7 @@ lancer)
 	m=$1 image=$I:server ou=127.0.0.1 ctx=4096 gpu= repos=600; shift
 	while [ $# -gt 0 ]; do
 		case $1 in
-		--gpu) [ -e /dev/dri/renderD128 ] || die "pas de puce graphique utilisable"; image=$I:server-vulkan; gpu="--device /dev/dri/renderD128";;
+		--gpu) [ -e /dev/dri/renderD128 ] || die "no usable graphics chip"; image=$I:server-vulkan; gpu="--device /dev/dri/renderD128";;
 		--reseau) ou=0.0.0.0;;
 		--contexte) shift; case ${1:-} in '' | *[!0-9]*) usage;; esac; ctx=$1;;
 		--repos) shift; case ${1:-} in '' | *[!0-9]*) usage;; esac; repos=$1;;
@@ -36,11 +36,11 @@ lancer)
 		esac
 		shift
 	done
-	mountpoint -q /data || die "il faut un disque BERETOS_DATA (beretos-disk) pour garder les modeles"
+	mountpoint -q /data || die "a BERETOS_DATA disk is needed to keep the models (see: beretos help disk)"
 	mkdir -p $D/modeles; chmod 700 $D
 	[ -s $D/cle ] || (umask 077; head -c 24 /dev/urandom | base64 | tr '+/' '-_' > $D/cle)
 	case $m in
-	*.gguf) f=$(readlink -f "$m"); [ -f "$f" ] || die "fichier introuvable : $m"; set -- -m /modele.gguf; v="-v $f:/modele.gguf:ro";;
+	*.gguf) f=$(readlink -f "$m"); [ -f "$f" ] || die "file not found: $m"; set -- -m /modele.gguf; v="-v $f:/modele.gguf:ro";;
 	*/*) case $m in *[!A-Za-z0-9_./:-]* | -*) usage;; esac; set -- -hf "$m"; v=;;
 	*) usage;;
 	esac

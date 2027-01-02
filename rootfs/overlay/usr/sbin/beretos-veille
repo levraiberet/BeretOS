@@ -14,7 +14,7 @@ occupe() { # vrai si quelqu'un ou quelque chose s'en sert
 	awk '{exit !($1 > 0.30)}' /proc/loadavg
 }
 dormir() {
-	grep -qw mem /sys/power/state || { echo "Ce noyau ne sait pas dormir." >&2; return 1; }
+	grep -qw mem /sys/power/state || { echo "This kernel cannot sleep." >&2; return 1; }
 	echo enabled > /sys/class/net/eth0/device/power/wakeup || return 1 # sans reveil par le cable, on ne dort pas
 	echo 0 > $A; [ -z "${1:-}" ] || echo "+$1" > $A
 	gardien sauver; sync; log "veille"
@@ -30,6 +30,7 @@ garde) # service lance au demarrage
 	n=0
 	while sleep 30; do
 		led_tour # la seule boucle du voyant
+		cable_garder
 		[ ! -e /run/beretos/swap-plus/n ] || /usr/lib/beretos/swap.sh moins
 		m=$(cat $C 2>/dev/null) || { n=0; continue; }
 		if occupe; then n=0; continue; fi

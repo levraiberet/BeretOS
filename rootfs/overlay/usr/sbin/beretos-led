@@ -15,7 +15,7 @@ usage : beretos-led                    etat et raison
 couleurs : rouge jaune vert cyan bleu rose blanc eteint. Un probleme passe toujours devant.
 U
 exit 2; }
-materiel() { led_sortie || { echo "Cette machine n'a pas de voyant que BeretOS sait commander." >&2; exit 1; }; }
+materiel() { led_sortie || { echo "This machine has no light that BeretOS can drive." >&2; exit 1; }; }
 case ${1:-etat} in
 etat)
 	led_sortie && echo "voyant : $(cut -d' ' -f1 "$LED_ETAT" 2>/dev/null || echo inconnu) ($LED_T)" || echo "voyant : aucun sur cette machine"

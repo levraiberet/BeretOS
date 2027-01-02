@@ -1,0 +1,19 @@
+# Permissions des programmes Windows (Parametres, Applications installees). La racine d'essai contient la vraie passerelle et un raccourci
+# BERETLNK vers un programme sans reseau : il est coupe d'office ; l'activer ecrit une regle, revenir en arriere l'efface.
+ouvre systeme
+wait 1
+key 29+33
+wait 0.3
+type desinstaller
+key 28
+wait 1.5
+shot d1
+click 1380 408
+wait 1
+shot d2
+click 1410 460
+wait 1
+sh cat /data/beretos/permissions
+click 1410 460
+wait 1
+sh echo "regles : $(cat /data/beretos/permissions)"

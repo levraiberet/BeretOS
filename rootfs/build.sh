@@ -94,6 +94,7 @@ install -m 755 "$OUT/conteneurs/gardien" "$R/usr/bin/gardien" # conteneurs/build
 install -m 755 "$OUT/conteneurs/beretos-mcp" "$R/usr/bin/beretos-mcp" # ia/mcp.c
 install -D -m 755 "$OUT/conteneurs/beretos-bios" "$R/usr/sbin/beretos-bios" # bios/bios.c
 install -m 755 "$OUT/conteneurs/beretos-flamme" "$R/usr/sbin/beretos-flamme" # mesure/flamme.c
+install -m 755 "$OUT/conteneurs/borne" "$R/usr/bin/borne" # services sans droits (conteneurs/borne.c)
 install -m 755 "$OUT/bureau/passerelle" "$R/usr/bin/passerelle" # programmes Windows (passerelle/build.sh)
 install -m 755 "$OUT/bureau/passerelle32" "$R/usr/bin/passerelle32" # les memes en 32 bits, dont la plupart des installateurs
 [ ! -f "$OUT/bureau/passerelle-gl" ] || install -D -m 755 "$OUT/bureau/passerelle-gl" "$R/usr/lib/beretos/passerelle-gl" # variante 3D (Mesa des logiciels)
@@ -107,7 +108,7 @@ cp -a "$HERE/overlay/." "$R/"
 # Plages d'identifiants pour --userns=auto
 for f in subuid subgid; do echo containers:2147483647:2147483648 > "$R/etc/$f"; done
 mkdir -p "$R/etc/containers/containers.conf.d"
-chmod 755 "$R"/usr/lib/beretos/time.sh "$R/init" "$R/sbin/beretos-init" "$R"/usr/lib/beretos/*.sh "$R/usr/sbin/beretos-disk" "$R/usr/sbin/beretos-maj" "$R/usr/sbin/beretos-affichage" "$R/usr/sbin/beretos-veille" "$R/usr/sbin/beretos-led" "$R/usr/sbin/beretos-acces" "$R/usr/sbin/beretos-options" "$R/usr/sbin/beretos-ia" "$R/usr/sbin/wifi" "$R/usr/bin/atelier" \
+chmod 755 "$R"/usr/lib/beretos/time.sh "$R/init" "$R/sbin/beretos-init" "$R"/usr/lib/beretos/*.sh "$R/usr/sbin/beretos-disk" "$R/usr/sbin/beretos-maj" "$R/usr/sbin/beretos-affichage" "$R/usr/sbin/beretos-veille" "$R/usr/sbin/beretos-led" "$R/usr/sbin/beretos-acces" "$R/usr/sbin/beretos-options" "$R/usr/sbin/beretos-ia" "$R/usr/sbin/beretos-parefeu" "$R/usr/sbin/wifi" "$R/usr/bin/atelier" "$R/usr/bin/beretos" \
 	"$R/usr/bin/beretos-info" "$R/usr/bin/docker-compose" "$R/etc/acpi/PWRF/00000080"
 ln -sf podman "$R/usr/bin/docker"
 echo "$VERSION" > "$R/etc/beretos-version"
@@ -151,13 +152,17 @@ chmod -R u+rwX "$R"
 # Jamais d'ecriture pour le groupe (sshd le refuse), sauf dossiers sticky.
 find "$R" ! -type l -perm /022 ! -perm -1000 -exec chmod go-w {} +
 
+# Une fin de ligne Windows dans un script empeche le demarrage ("sh: applet not found") : on refuse l'image.
+CR=$(grep -rlI "$(printf '\r')\$" "$HERE/overlay" || true)
+[ -z "$CR" ] || { echo "fins de ligne Windows : $CR" >&2; exit 1; }
+
 # 6. Archive : /usr, modules et micrologiciels dans une image compressee, montee par /init
 mv "$R/lib/modules" "$R/lib/firmware" "$R/usr/lib/"
 ln -s ../usr/lib/modules "$R/lib/modules"; ln -s ../usr/lib/firmware "$R/lib/firmware"
 mksquashfs "$R/usr" "$R/usr.sqsh" -comp zstd -Xcompression-level 19 -b 256K -all-root -noappend -no-progress -quiet
 rm -rf "${R:?}/usr"; mkdir "$R/usr"
 python3 -I "$HERE/mkcpio.py" "$R" "$W/rootfs.cpio"
-zstd -19 -T0 -q -f "$W/rootfs.cpio" -o "$OUT/rootfs.cpio.zst"
+zstd -19 -T${JOBS:-4} -q -f "$W/rootfs.cpio" -o "$OUT/rootfs.cpio.zst"
 mv "$W/rootfs.cpio" "$OUT/rootfs.cpio"
 echo "$VERSION" > "$OUT/rootfs.version"
 cp "$W/packages.txt" "$OUT/rootfs.packages"

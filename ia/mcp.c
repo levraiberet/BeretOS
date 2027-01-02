@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
 	char ligne[256];
 	while (f && fgets(ligne, sizeof ligne, f)) {
 		ligne[strcspn(ligne, "\n")] = 0;
-		if (!strcmp(ligne, "ia=non")) { fputs("Acces IA coupe : beretos-options ia oui\n", stderr); return 1; }
+		if (!strcmp(ligne, "ia=non")) { fputs("AI access is off: beretos config ai-access full\n", stderr); return 1; }
 		if (!strcmp(ligne, "ia=lecture")) lecture = 1;
 	}
 	if (f) fclose(f);

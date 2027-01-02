@@ -6,9 +6,24 @@ A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory,
 
 > Experimental personal project. Version 0.9 runs on one real mini PC and boots in virtual machines emulating Intel and AMD PCs. Other hardware is untested. Do not replace your daily system with it.
 
+## One command
+
+Everything is done with `beretos`. `beretos help` lists the commands, `beretos help <command>` explains one.
+
+```sh
+beretos status                                                  # health, network, storage, temperatures
+beretos config                                                  # every setting
+beretos config --profile minimal                                # or: server, ai, desktop
+beretos config exe off                                          # one setting
+beretos wifi connect "My network" --password                    # asks for the password
+beretos run --no-network tool.exe                               # a Windows program, without the network
+beretos access add alice --role container:web --for 7d --key alice.pub
+beretos firewall allow 8080 --from 192.168.0.0/16
+```
+
 ## What is different
 
-**Windows programs run as ordinary processes.** The kernel recognises `.exe` files, so `./tool.exe` works from a shell, a script or `find -exec`. There is no Wine, no emulator, no background server and no Microsoft file: the program's machine code runs directly on the CPU, and the Windows functions it calls are implemented in C on top of Linux system calls (`passerelle/`, about 60,000 lines). It is also available [on its own, for any Linux distribution](https://github.com/levraiberet/passerelle). Each program is confined by namespaces and seccomp, and never runs as root.
+**Windows programs run as ordinary processes.** The kernel recognises `.exe` files, so `./tool.exe` works from a shell, a script or `find -exec`. There is no Wine, no emulator, no background server and no Microsoft file: the program's machine code runs directly on the CPU, and the Windows functions it calls are implemented in C on top of Linux system calls (`passerelle/`, about 100,000 lines). It is also available [on its own, for any Linux distribution](https://github.com/levraiberet/passerelle). Each program is confined by namespaces and seccomp, and never runs as root.
 
 **Containers without a daemon or systemd.** `gardien`, a 26 KB program that sleeps when idle, replaces both: it opens the Docker API on demand, runs health checks, restarts containers after a reboot, and keeps Podman's database in RAM with an atomic copy on disk.
 
@@ -18,31 +33,25 @@ A small Linux system for any x86-64 PC, tuned first for mini PCs: little memory,
 claude mcp add beretos -- ssh root@<address> beretos-mcp
 ```
 
-`beretos-ia` hosts a local model behind an OpenAI-compatible API and frees its memory when unused:
+`beretos ai` hosts a local model behind an OpenAI-compatible API and frees its memory when unused:
 
 ```sh
-beretos-ia lancer Qwen/Qwen3-0.6B-GGUF:Q8_0
+beretos ai start Qwen/Qwen3-0.6B-GGUF:Q8_0
 ```
 
 **Its own desktop.** `bureau/` is one C program: Wayland compositor, taskbar, start menu, file manager, settings, store and about fifteen applications, drawn without a GPU.
 
-**You pay only for what you enable.** `beretos-options` lists every setting. A disabled option leaves no process running and no module loaded.
+**You pay only for what you enable.** `beretos config` lists every setting. A disabled option leaves no process running and no module loaded.
 
-```sh
-beretos-options                  # list
-beretos-options profil minimal   # or: serveur, ia, bureau
-beretos-options exe non          # one setting
-```
+**Access by role, with an end date.** `beretos access` gives each SSH key a role: everything, AI tools only, read-only, or a single container. The role and the expiry are written in `authorized_keys` and enforced by `sshd` itself, so nothing else runs.
 
-**Access by role, with an end date.** `beretos-acces` gives each SSH key a role: everything, AI tools only, read-only, or a single container. The role and the expiry are written in `authorized_keys` and enforced by `sshd` itself, so nothing else runs.
+**System services without full rights.** Wi-Fi and DHCP run under their own account with three capabilities; the clock and the log keep at most one. Landlock and seccomp take away the rest: none of them can read your data or stop another process. Everything is dropped once, before the service starts (`conteneurs/borne.c`).
 
-```sh
-beretos-acces ajouter alice conteneur:web 7j < alice.pub   # only the "web" container, for 7 days
-```
+**Windows programs get only what they use.** Before starting one, passerelle looks at what it asks for and cuts the network, sound, 3D or the right to start other programs when it has no use for them. Each permission can be changed in Settings or with `beretos permissions`.
 
-**BIOS settings from the running system.** `beretos-bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
+**BIOS settings from the running system.** `beretos bios` reads the menu description that the UEFI firmware leaves in memory and shows every setting with its name, value and choices, in about 4 ms. It can also change one, after saving the previous state. Reading works on the test machine; writing has only been tested on a copy of its firmware variables, never on real hardware.
 
-**Memory you can account for.** `beretos-flamme` draws a flame graph of physical memory, including what `free` never shows: page descriptors, boot-time tables, DMA buffers, graphics memory. It guided version 0.9.4, which went from 721 MB to 614 MB of physical RAM on the 16 GB test machine (`free`: 148 MB to 111 MB, desktop and one container running). The system image now moves from RAM to the internal disk a few seconds after boot, and the compressed swap starts small and grows only when the kernel reports memory pressure.
+**Memory you can account for.** `beretos flame` draws a flame graph of physical memory, including what `free` never shows: page descriptors, boot-time tables, DMA buffers, graphics memory. It guided version 0.9.4, which went from 721 MB to 614 MB of physical RAM on the 16 GB test machine (`free`: 148 MB to 111 MB, desktop and one container running). The system image now moves from RAM to the internal disk a few seconds after boot, and the compressed swap starts small and grows only when the kernel reports memory pressure.
 
 **The same desktop inside a game.** `bureau/moteur/` builds the desktop as a C library: the host program gives it time, mouse and keyboard, and gets an image to put on a texture, such as a computer screen in a 3D scene. It starts no process and opens no window. At 1280x720 the test program uses 10 MB in total, and a frame where nothing changed costs almost nothing. Commands such as "reboot" go to the game, which decides what they do.
 
@@ -53,7 +62,7 @@ if (beretos_tick(dt)) upload(beretos_pixels());   /* each frame */
 
 It currently builds on Linux only, without the terminal, the media player, sound or external programs. Windows, WebAssembly and game engine plugins are planned, not done.
 
-**A status light.** On Intel NUC6 and NUC7 kits, the front ring stays off while all is well, and shows dim yellow, pulsing red or blinking red depending on how serious a problem is: stopped container, full or failing disk, lost network, overheating. Colours and brightness are set with `beretos-led`. Elsewhere it uses a status LED exposed by Linux, if there is one (untested on real hardware).
+**A status light.** On Intel NUC6 and NUC7 kits, the front ring stays off while all is well, and shows dim yellow, pulsing red or blinking red depending on how serious a problem is: stopped container, full or failing disk, lost network, overheating. Colours and brightness are set with `beretos light`. Elsewhere it uses a status LED exposed by Linux, if there is one (untested on real hardware).
 
 ## Measurements
 
@@ -68,7 +77,7 @@ Measured on a 2017 mini PC (Core i7-7567U, 16 GB, SATA SSD). They will differ on
 
 From kernel start to all health checks passing: 1.9 s. `free` reports 111 MB in use with the desktop and one container running. Qwen3 0.6B (Q8) writes 23 tokens per second on the CPU and 17 on the integrated GPU.
 
-With the `serveur` profile, `free` reports 56 MB in a virtual machine with two containers running.
+With the `server` profile, `free` reports 56 MB in a virtual machine with two containers running.
 
 Other results from 0.8.2 against that Ubuntu, one run each: 680,000 context switches per second against 396,000; compilation at the same speed; idle power worse, 1.0 to 1.4 W for the CPU against 0.34 W.
 
@@ -87,7 +96,7 @@ To boot a PC from it, with Secure Boot disabled:
 2. Copy `beretos.efi` to `EFI/BOOT/BOOTX64.EFI`.
 3. Put your public SSH key in a file named `authorized_keys` at the root of the stick.
 
-Nothing is written to your disks. To keep data between reboots, `beretos-disk init <disk> --yes` prepares a disk and **erases it**.
+Nothing is written to your disks. To keep data between reboots, `beretos disk format <disk> --erase` prepares a disk and **erases it**.
 
 ## Hardware
 
@@ -104,15 +113,16 @@ Tried successfully: 7-Zip, PuTTY, SQLite, ripgrep, jq, curl, and NSIS and Inno S
 
 - SSH accepts keys only. The general image contains none.
 - **The local screen opens a root terminal without a password**: physical access is full access.
-- An AI connected with `beretos-mcp` has root rights unless you restrict it: `beretos-options ia lecture`, or the `lecture` role of `beretos-acces` on its SSH key. The option is a guard rail, not a barrier, for whoever has an unrestricted key.
-- Windows programs have no privileges, but their network access is not filtered.
+- An AI connected with `beretos-mcp` has root rights unless you restrict it: `beretos config ai-access read-only`, or the `read-only` role of `beretos access` on its SSH key. The option is a guard rail, not a barrier, for whoever has an unrestricted key.
+- Windows programs have no privileges. A program that uses the network can reach all of it, unless you turn that permission off.
+- The desktop itself still runs as root.
 - After a power cut, a container created in the last three seconds may be forgotten. Volumes are not affected.
 
 ## Source tree
 
 `kernel/` configuration · `rootfs/` base system (Alpine) · `bureau/` desktop · `passerelle/` Windows runner · `conteneurs/` gardien · `bios/` BIOS settings · `ia/` MCP server · `atelier/` on-demand software · `deploy/` build, network boot, signed updates · `appli/` remote desktop client for Windows · `tests/`
 
-Code comments and most messages are in French.
+Commands are in English. The desktop, the code comments and some internal messages are in French.
 
 ## Licence
 

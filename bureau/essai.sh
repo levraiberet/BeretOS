@@ -8,7 +8,7 @@ cp "$SDK/src/icones.bin" "$SDK/polices/"
 rm -rf -- "${HOME:?}"/beretos/atelier/racine$M "${SDK:?}"/essai/* "${SDK:?}/tmp/z" # les essais au hasard y laissent des copies
 cp "$SC" "$SDK/essai/scenario"
 cp "$(dirname "$0")"/essai-*.py "$SDK/essai/"
-mkdir -p "$SDK/src/decode"; cp "$(dirname "$0")/decode/decode.c" "$SDK/src/decode/"; [ -f "$HOME/beretos/v.mp4" ] && ln -f "$HOME/beretos/v.mp4" "$SDK/essai/v.mp4"
+mkdir -p "$SDK/src/decode"; cp "$(dirname "$0")/decode/decode.c" "$SDK/src/decode/"; [ -f "$HOME/beretos/v.mp4" ] && { ln -f "$HOME/beretos/v.mp4" "$SDK/essai/v.mp4" 2>/dev/null || cp "$HOME/beretos/v.mp4" "$SDK/essai/v.mp4"; }
 unshare -Ur --map-root-user chroot "$SDK" gcc -O2 -o /essai/decode /src/decode/decode.c -l:libturbojpeg.a
 if [ "${3:-}" = essai-chaos.py ] || [ "${3:-}" = essai-gel.py ] || [ "${3:-}" = essai-fuite.py ]; then # le client Wayland deraisonnable
 	cp "$(dirname "$0")/decode/essai-wl.c" "$SDK/src/decode/"

@@ -16,8 +16,9 @@ local_check() {
 	[ -e /run/beretos/storage.ready ] || { fail=stockage; return 1; }
 	ifc=$(cat /run/beretos/iface 2>/dev/null)
 	! carte_fragile || { [ -n "$ifc" ] && [ -e "/sys/class/net/$ifc" ]; } || { fail=reseau; return 1; }
-	echo | timeout 3 nc 127.0.0.1 22 2>/dev/null | grep -q '^SSH-' || { fail=sshd; return 1; }
+	# podman avant sshd : a froid il prend le temps dont sshd a besoin pour ecouter, les deux attentes se recouvrent.
 	timeout 90 podman info >/dev/null 2>/var/log/podman-info.log || { fail=podman; return 1; }
+	echo | timeout 3 nc 127.0.0.1 22 2>/dev/null | grep -q '^SSH-' || { fail=sshd; return 1; }
 }
 post() { # post ok boot_ms : echoue tant que le serveur ou l'heure manquent
 	server=$(cat /run/beretos/server 2>/dev/null)
@@ -28,6 +29,8 @@ post() { # post ok boot_ms : echoue tant que le serveur ou l'heure manquent
 }
 ms() { awk '{printf "%d", $1 * 1000}' /proc/uptime; }
 
+# Le programme de podman est lu (et decompresse) pendant l'attente du stockage : le controle "podman info" arrive a chaud.
+cat /usr/bin/podman > /dev/null 2>&1 &
 boot_ms= bad_sent= fail=
 while :; do
 	if local_check; then

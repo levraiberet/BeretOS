@@ -20,6 +20,16 @@ option() { # option nom defaut : ligne du noyau, sinon /data/beretos/options (be
 	echo "${_v:-$2}"
 }
 
+# Derniere adresse recue par le cable : le service du reseau n'a pas acces au disque, on la lui prete et on la garde.
+cable_lire() { [ -s /run/beretos/reseau/cable ] || { read -r _c 2>/dev/null < /data/beretos/cable && echo "$_c" | borne reseau sh -c 'cat > /run/beretos/reseau/cable'; }; }
+cable_garder() {
+	_c=; read -r _c 2>/dev/null < /run/beretos/reseau/cable; _g=; read -r _g 2>/dev/null < /data/beretos/cable
+	[ "$_c" != "$_g" ] || return 0
+	case $_c in 169.254.*) ;; *) return 0 ;; esac
+	case $_c in *[!0-9.]*) return 0 ;; esac
+	[ -d /data/beretos ] && echo "$_c" > /data/beretos/cable
+}
+
 # Relance un service tant que le systeme ne s'arrete pas (attente croissante).
 supervise() {
 	_n=$1; shift
@@ -45,6 +55,8 @@ read_temps() {
 	CPU_T= PCH_T= DISK_T=
 	for _d in "${HWMON:-/sys/class/hwmon}"/hwmon*; do
 		read -r _n 2>/dev/null < "$_d/name" || continue
+		# Les autres capteurs ne sont meme pas lus : celui du Wi-Fi interroge la carte (0,5 ms et une interruption a chaque fois).
+		case $_n in coretemp | k10temp | pch* | nvme | drivetemp) ;; *) continue ;; esac
 		for _f in "$_d"/temp*_input; do
 			read -r _v 2>/dev/null < "$_f" || continue
 			[ "$_v" -gt 0 ] 2>/dev/null && [ "$_v" -lt 125000 ] || continue

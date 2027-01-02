@@ -34,11 +34,11 @@ valeur() {
 	esac
 }
 valide() { # nom valeur
-	l=$(ligne "$1"); [ -n "$l" ] || { echo "Option inconnue : $1 (beretos-options pour la liste)" >&2; return 1; }
+	l=$(ligne "$1"); [ -n "$l" ] || { echo "Unknown setting: $1 (list: beretos config)" >&2; return 1; }
 	[ "$1" != veille ] || case $2 in *[!0-9]* | '' | 0) ;; *) return 0 ;; esac
-	[ "$(champ "$l" 2)" != 0-100 ] || { case $2 in [0-9] | [1-9][0-9] | 100) return 0 ;; esac; echo "$1 : de 0 a 100" >&2; return 1; }
+	[ "$(champ "$l" 2)" != 0-100 ] || { case $2 in [0-9] | [1-9][0-9] | 100) return 0 ;; esac; echo "$1: from 0 to 100" >&2; return 1; }
 	for v in $(champ "$l" 2); do [ "$v" != "$2" ] || [ "$2" = MINUTES ] || return 0; done
-	echo "$1 : valeurs possibles : $(champ "$l" 2)" >&2; return 1
+	echo "$1 accepts: $(champ "$l" 2)" >&2; return 1
 }
 ecrire() {
 	mkdir -p "${F%/*}"
@@ -70,5 +70,5 @@ profil)
 	for x in $r; do regler "${x%%=*}" "${x#*=}" || exit 1; done
 	echo "Profil $2 applique." ;;
 -h | --help) echo "usage : beretos-options [<nom> [<valeur>] | profil minimal|serveur|ia|bureau]" ;;
-*) if [ $# -eq 1 ]; then [ -n "$(ligne "$1")" ] || { echo "Option inconnue : $1" >&2; exit 1; }; valeur "$1"; else regler "$1" "$2"; fi ;;
+*) if [ $# -eq 1 ]; then [ -n "$(ligne "$1")" ] || { echo "Unknown setting: $1" >&2; exit 1; }; valeur "$1"; else regler "$1" "$2"; fi ;;
 esac

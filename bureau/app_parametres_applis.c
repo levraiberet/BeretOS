@@ -148,11 +148,64 @@ static const App *shortcut_of(const char *name) { // le raccourci du menu qui po
 	for (int i = 0; i < n; i++) if (is_windows(l[i]) && (strcasestr(name, l[i]->name) || strcasestr(l[i]->name, name))) return l[i];
 	return NULL;
 }
-static void entry(Page *p, const App *a, const char *name, const char *sub, int remove) { // remove : 0 aucun
+// --- permissions d'un programme Windows : la passerelle les garde, les deduit et les applique (passerelle --permissions) ---
+static const struct { const char *nom, *titre; } droit[] = {{"network", "Réseau et Internet"}, {"sound", "Son"}, {"gamepads", "Manettes de jeu"}, {"downloads", "Dossier Téléchargements"}};
+enum { NDROITS = sizeof droit / sizeof *droit };
+static struct { char lnk[600]; bool lu, rate, oui[NDROITS], choisi[NDROITS], sert[NDROITS]; int tour; } permis; // le programme deplie
+static void droits_lus(char *out, int status, int tour) {
+	if (tour != permis.tour) return; // un autre programme a ete ouvert entre-temps
+	permis.rate = status != 0;
+	permis.lu = true;
+	for (int i = 0; i < NDROITS; i++) {
+		char cle[32], choix[8], effet[8], sert[12];
+		snprintf(cle, sizeof cle, "\n%s\t", droit[i].nom);
+		const char *l = strstr(out, cle);
+		if (!l || sscanf(l + strlen(cle), "%7s %7s %11s", choix, effet, sert) != 3) { permis.rate = true; continue; }
+		permis.choisi[i] = strcmp(choix, "auto");
+		permis.oui[i] = !strcmp(effet, "on");
+		permis.sert[i] = !strcmp(sert, "used");
+	}
+	params_redraw();
+}
+static void droits_lire(void) { job_run((const char *const[]){"/usr/bin/passerelle", "--permissions", permis.lnk, NULL}, droits_lus, ++permis.tour); }
+static void droit_mis(char *out, int status, int arg) {
+	(void)arg;
+	if (status) toast(I_APPS, "Permission non enregistrée", out[0] ? out : "Le disque est peut-être plein.");
+	droits_lire();
+}
+static void droit_change(int i) {
+	if (i < 0 || i >= NDROITS || !permis.lu || permis.rate) return;
+	bool on = !permis.oui[i];
+	char regle[40];
+	// revenir au choix que BeretOS ferait seul : plus de regle
+	snprintf(regle, sizeof regle, "%s=%s", droit[i].nom, on == (i != 0 || permis.sert[i]) ? "auto" : on ? "on" : "off");
+	permis.oui[i] = on;
+	job_run((const char *const[]){"/usr/bin/passerelle", "--permission", regle, permis.lnk, NULL}, droit_mis, 0);
+}
+static void droits_draw(Page *p) {
+	if (permis.rate) { p_sub(p, "Permissions", "Illisibles pour ce programme"); p->y += 4; return; }
+	for (int i = 0; i < NDROITS; i++) {
+		const char *sub = !permis.lu ? "Lecture..." : permis.choisi[i] ? "Votre choix" : permis.sert[i] ? "" : permis.oui[i] ? "Ne semble pas s'en servir" : "Coupé : ne s'en sert pas";
+		Rect r = p_sub(p, droit[i].titre, sub);
+		if (permis.lu && p_shown(p, r)) p_toggle(r, permis.oui[i], ZP_DROIT, i);
+	}
+	p_note(p, "Pris en compte au prochain lancement du programme.");
+}
+static void entry(Page *p, const App *a, const char *name, const char *sub, int remove, int droits) { // 0 : aucun
 	Rect r = p_card(p, a ? -2 : I_APP, name, sub, 0, 0, 0);
-	if (!p_shown(p, r)) return;
-	if (a) app_tile(a, r.x + 28, r.y + r.h / 2, 28);
-	if (remove) p_button(r, 0, "Désinstaller", B_NORMAL, !busy, ZP_UNINSTALL, remove);
+	bool ouvert = droits && !strcmp(permis.lnk, a->run[1]);
+	if (p_shown(p, r)) {
+		if (a) app_tile(a, r.x + 28, r.y + r.h / 2, 28);
+		int pris = remove ? p_button(r, 0, "Désinstaller", B_NORMAL, !busy, ZP_UNINSTALL, remove) : 0;
+		if (droits) p_button(r, pris, ouvert ? "Fermer" : "Permissions", B_NORMAL, true, ZP_DROITS, droits);
+	}
+	if (ouvert) droits_draw(p);
+}
+static int rang(const App *a) { // place dans la liste du Magasin, a partir de 1
+	int n;
+	const App *const *l = native(&n);
+	for (int i = 0; a && i < n; i++) if (l[i] == a) return i + 1;
+	return 0;
 }
 void applis_draw(Page *p) {
 	char t[128], size[24];
@@ -160,27 +213,42 @@ void applis_draw(Page *p) {
 	const App *const *l = native(&n);
 	if (busy) { snprintf(t, sizeof t, "Désinstallation de %s en cours", doing); p_note(p, t); }
 	p_title(p, "Installées par le Magasin");
-	for (int i = 0; i < n; i++) if (!is_windows(l[i])) { entry(p, l[i], l[i]->name, "Application BeretOS", i + 1); shown++; }
+	for (int i = 0; i < n; i++) if (!is_windows(l[i])) { entry(p, l[i], l[i]->name, "Application BeretOS", i + 1, 0); shown++; }
 	if (!shown) p_note(p, "Aucune pour l'instant.");
 	p_title(p, "Programmes Windows");
 	for (int i = 0; i < nwin; i++) {
 		fmt_bytes(size, sizeof size, win[i].kb * 1024.0);
 		snprintf(t, sizeof t, "%s%s%s", win[i].version[0] ? win[i].version : "Version inconnue", win[i].kb ? "  ·  " : "", win[i].kb ? size : "");
-		entry(p, shortcut_of(win[i].name), win[i].name, t, win[i].cmd[0] ? 1000 + i : 0);
+		const App *a = shortcut_of(win[i].name);
+		entry(p, a, win[i].name, t, win[i].cmd[0] ? 1000 + i : 0, rang(a));
 	}
 	shown = nwin;
 	for (int i = 0; i < n; i++) { // ceux qui n'ont pas ecrit de desinstalleur
 		if (!is_windows(l[i])) continue;
 		bool known = false;
 		for (int k = 0; k < nwin; k++) known |= strcasestr(win[k].name, l[i]->name) || strcasestr(l[i]->name, win[k].name);
-		if (!known) { entry(p, l[i], l[i]->name, "Sans désinstalleur", 0); shown++; }
+		if (!known) { entry(p, l[i], l[i]->name, "Sans désinstalleur", 0, i + 1); shown++; }
 	}
 	if (!shown) p_note(p, "Aucun programme installé.");
 	p_title(p, "Livrées avec BeretOS");
 	static const App *const builtin[] = {&app_fichiers, &app_terminal, &app_editeur, &app_calculatrice, &app_visionneuse, &app_firefox, &app_suivi, &app_conteneurs, &app_journal, &app_magasin};
-	for (int i = 0; i < 10; i++) entry(p, builtin[i], builtin[i]->name, "Fait partie du système", 0);
+	for (int i = 0; i < 10; i++) entry(p, builtin[i], builtin[i]->name, "Fait partie du système", 0, 0);
 }
 void applis_action(int id, int arg) {
+	if (id == ZP_DROIT) { droit_change(arg); return; }
+	if (id == ZP_DROITS) {
+		int n;
+		const App *const *l = native(&n);
+		if (arg < 1 || arg > n || !is_windows(l[arg - 1]) || !l[arg - 1]->run[1]) return;
+		bool ferme = !strcmp(permis.lnk, l[arg - 1]->run[1]);
+		int tour = permis.tour;
+		memset(&permis, 0, sizeof permis);
+		permis.tour = tour + 1;
+		if (ferme) return;
+		snprintf(permis.lnk, sizeof permis.lnk, "%s", l[arg - 1]->run[1]);
+		droits_lire();
+		return;
+	}
 	if (id != ZP_UNINSTALL || busy) return;
 	memset(&pending, 0, sizeof pending);
 	if (arg >= 1000) {
@@ -201,5 +269,5 @@ void applis_action(int id, int arg) {
 	ask_remove();
 }
 void applis_enter(void) { reg_at.tv_sec = 0; read_registry(); }
-void applis_close(void) { nwin = 0; reg_at.tv_sec = 0; }
+void applis_close(void) { permis.lnk[0] = 0; permis.tour++; nwin = 0; reg_at.tv_sec = 0; }
 void applis_tick(void) { read_registry(); } // un desinstalleur finit souvent apres son lanceur

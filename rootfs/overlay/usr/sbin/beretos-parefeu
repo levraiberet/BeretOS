@@ -7,14 +7,14 @@
 # passent par le transfert (regles de Podman), pas par ici.
 . /usr/lib/beretos/common.sh
 L=${PAREFEU:-/data/beretos/parefeu} NFT=${NFT:-nft}
-die() { echo "beretos-parefeu : $*" >&2; exit 1; }
+die() { echo "beretos firewall: $*" >&2; exit 1; }
 regle() { # regle <port[/proto]> [source] : pose p (port), r (proto), s (source) ou s'arrete
 	r=tcp p=$1
-	case $1 in */tcp) p=${1%/*} ;; */udp) p=${1%/*} r=udp ;; */*) die "protocole inconnu : ${1#*/}" ;; esac
-	case $p in '' | *[!0-9]* | ??????*) die "port incorrect : $1" ;; esac
-	[ "$p" -ge 1 ] && [ "$p" -le 65535 ] || die "port incorrect : $1"
+	case $1 in */tcp) p=${1%/*} ;; */udp) p=${1%/*} r=udp ;; */*) die "unknown protocol: ${1#*/}" ;; esac
+	case $p in '' | *[!0-9]* | ??????*) die "invalid port: $1" ;; esac
+	[ "$p" -ge 1 ] && [ "$p" -le 65535 ] || die "invalid port: $1"
 	s=$2
-	case $s in *[!0-9a-fA-F.:/]*) die "adresse incorrecte : $s" ;; esac
+	case $s in *[!0-9a-fA-F.:/]*) die "invalid address: $s" ;; esac
 }
 regles() {
 	echo 'table inet beretos_parefeu
@@ -43,7 +43,7 @@ table inet beretos_parefeu {
 }'
 }
 poser() {
-	if [ "$(head -1 "$L" 2>/dev/null)" = oui ]; then t=$(regles) || exit 1; echo "$t" | $NFT -f - || die "regles refusees, rien n'est change"
+	if [ "$(head -1 "$L" 2>/dev/null)" = oui ]; then t=$(regles) || exit 1; echo "$t" | $NFT -f - || die "rules refused, nothing changed"
 	else $NFT delete table inet beretos_parefeu 2>/dev/null; fi
 	return 0
 }
@@ -60,7 +60,7 @@ case $1 in
 appliquer) poser ;;
 oui | non) { echo "$1"; suite; } | ecrire ;;
 ouvrir) regle "$2" "$3"; { echo "$etat"; suite | grep -vxF "$p/$r${s:+ $s}"; echo "$p/$r${s:+ $s}"; } | ecrire ;;
-fermer) regle "$2" "$3"; suite | grep -qxF "$p/$r${s:+ $s}" || die "$p/$r n'est pas ouvert"
+fermer) regle "$2" "$3"; suite | grep -qxF "$p/$r${s:+ $s}" || die "$p/$r is not open"
 	{ echo "$etat"; suite | grep -vxF "$p/$r${s:+ $s}"; } | ecrire ;;
 *) sed -n 2,7p "$0"; exit 2 ;;
 esac

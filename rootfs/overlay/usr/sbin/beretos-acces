@@ -62,24 +62,24 @@ ajouter)
 	[ $# = 3 ] || [ $# = 4 ] || usage
 	nom_ok "$2" || non "Nom : lettres, chiffres, point, tiret, souligne."
 	read -r type cle reste || [ -n "${cle:-}" ] || non "Donner la cle publique sur l'entree : beretos-acces ajouter $2 $3 < cle.pub"
-	printf '%s %s\n' "$type" "$cle" | ssh-keygen -l -f - > /dev/null 2>&1 || non "Ce n'est pas une cle publique SSH."
+	printf '%s %s\n' "$type" "$cle" | ssh-keygen -l -f - > /dev/null 2>&1 || non "This is not an SSH public key."
 	l=$(ligne "$2" "$3" "${4:-}" "$type $cle") || exit 2
 	verrou
 	[ -z "$(trouver "$2")" ] || non "$2 existe deja (beretos-acces role ou retirer)."
 	# sshd prend la premiere ligne qui convient : la meme cle deux fois rendrait le role trompeur
 	! { cat "$FIXES" 2>/dev/null; vivantes; } | grep -qF "$cle" || non "Cette cle a deja un acces."
-	{ vivantes; echo "$l"; } | poser && echo "$2 : $3${4:+ pendant $4}" ;;
+	{ vivantes; echo "$l"; } | poser && echo "$2: $3${4:+ for $4}" ;;
 role)
 	[ $# = 3 ] || [ $# = 4 ] || usage
 	verrou
 	a=$(trouver "$2"); [ -n "$a" ] || non "$2 : inconnu ici."
 	c=$(echo "$a" | grep -oE '(ssh|ecdsa|sk)-[^ ]+ AAAA[^ ]+'); l=$(ligne "$2" "$3" "${4:-}" "$c") || exit 2
-	{ sans "$2"; echo "$l"; } | poser && echo "$2 : $3${4:+ pendant $4}" ;;
+	{ sans "$2"; echo "$l"; } | poser && echo "$2: $3${4:+ for $4}" ;;
 retirer)
 	[ $# = 2 ] || usage
 	verrou
 	[ -n "$(trouver "$2")" ] || non "$2 : inconnu ici."
-	sans "$2" | poser && echo "$2 : acces retire" ;;
+	sans "$2" | poser && echo "$2: access removed" ;;
 entrer) # lance par sshd pour le role conteneur ; la commande demandee ne s'execute que dans le conteneur
 	nom_ok "${2:-}" || exit 2
 	[ -t 0 ] && t=-it || t=-i

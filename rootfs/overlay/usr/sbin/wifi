@@ -4,9 +4,14 @@
 . /usr/lib/beretos/common.sh
 D=/data/beretos; [ -d $D ] || D=/run/beretos
 C=$D/wifi.conf OFF=$D/wifi.coupe
+R=/run/beretos/reseau V=/run/beretos/reseau/wifi.conf # wpa_supplicant (compte sans droits, borne.c) travaille sur une copie
+garder() { # apres save_config : la copie revient sur le disque, entiere ou pas du tout
+	cli save_config >/dev/null
+	borne reseau grep -q '^ctrl_interface=' $V && (umask 077; borne reseau cat $V > $C.neuf) && mv $C.neuf $C && sync
+}
 
 carte() { for d in /sys/class/net/*; do [ -e "$d/phy80211" ] && { echo "${d##*/}"; return; }; done; }
-cli() { wpa_cli -p /run/wpa -i "$I" "$@" 2>/dev/null; }
+cli() { borne reseau wpa_cli -p /run/wpa -i "$I" "$@" 2>/dev/null; }
 allume() {
 	I=$(carte)
 	if [ -z "$I" ]; then
@@ -17,9 +22,11 @@ allume() {
 	rm -f $OFF
 	pidof wpa_supplicant >/dev/null && return
 	[ -s $C ] || (umask 077; printf 'ctrl_interface=/run/wpa\nupdate_config=1\ncountry=FR\n' > $C)
+	mkdir -p /run/wpa; chown 101:102 /run/wpa; chmod 750 /run/wpa
+	borne reseau sh -c "umask 077; cat > $V" < $C # ecrit par le service lui-meme : root n'y suit aucun lien
 	ip link set "$I" up
-	wpa_supplicant -B -D nl80211 -i "$I" -c $C >> /var/log/wifi.log 2>&1 || { echo "Le Wi-Fi ne démarre pas."; exit 5; }
-	setsid udhcpc -f -i "$I" -x hostname:beretos -t 5 -T 1 -A 2 -s /usr/lib/beretos/udhcpc.sh </dev/null >> /var/log/wifi.log 2>&1 &
+	borne reseau wpa_supplicant -B -D nl80211 -i "$I" -c $V >> /var/log/wifi.log 2>&1 || { echo "Le Wi-Fi ne démarre pas."; exit 5; }
+	setsid borne reseau udhcpc -f -i "$I" -x hostname:beretos -t 5 -T 1 -A 2 -s /usr/lib/beretos/udhcpc.sh </dev/null >> /var/log/wifi.log 2>&1 &
 	echo $! > /run/beretos/wifi.pid
 }
 hexa() { printf '%s' "$1" | hexdump -ve '1/1 "%02x"'; }
@@ -76,19 +83,19 @@ joindre)
 		echo "Connexion refusée. Vérifiez la clé."; exit 4
 	fi
 	cli enable_network all >/dev/null
-	cli save_config >/dev/null
+	garder
 	kill -USR2 "$(cat /run/beretos/wifi.pid)"; kill -USR1 "$(cat /run/beretos/wifi.pid)"
 	i=0; while [ $i -lt 75 ]; do ip -4 addr show dev "$I" | grep -q 'inet ' && exit 0; sleep 0.2; i=$((i + 1)); done
 	echo "Connecté, mais le réseau ne donne pas d'adresse."; exit 6
 	;;
-oublier) allume; n=$(numero "$2"); [ -n "$n" ] && cli remove_network "$n" >/dev/null && cli save_config >/dev/null ;;
+oublier) allume; n=$(numero "$2"); [ -n "$n" ] && cli remove_network "$n" >/dev/null && garder ;;
 coupe)
 	touch $OFF
 	I=$(carte)
 	kill "$(cat /run/beretos/wifi.pid 2>/dev/null)" 2>/dev/null
 	killall -q wpa_supplicant
-	[ -n "$I" ] && { ip -4 addr flush dev "$I"; ip link set "$I" down; rm -f "/run/beretos/dns.$I" /run/beretos/wifi.nom; }
-	cat /run/beretos/dns.* > /etc/resolv.conf 2>/dev/null
+	[ -n "$I" ] && { ip -4 addr flush dev "$I"; ip link set "$I" down; rm -f "$R/dns.$I" $R/wifi.nom; }
+	cat $R/dns.* > /etc/resolv.conf 2>/dev/null
 	modprobe -qr iwlmvm iwlwifi 2>/dev/null; true
 	;;
 etat) I=$(carte); [ -n "$I" ] && cli status | sed -n 's/^\(ssid\|wpa_state\|ip_address\)=//p' ;;

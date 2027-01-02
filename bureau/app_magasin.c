@@ -109,7 +109,7 @@ static void win_icons(char *out, int status, int arg) { // une a la fois, une se
 		if (!inst[i].seen || !inst[i].lnk[0] || inst[i].tried) continue;
 		inst[i].tried = true;
 		if (!access(inst[i].img, F_OK)) continue;
-		static const char script[] = "mkdir -p \"${2%/*}\"; p=$(mktemp -u /run/beretos/icone-XXXXXX).png; passerelle --analyse \"$1\" \"$p\" >/dev/null 2>&1; "
+		static const char script[] = "mkdir -p \"${2%/*}\"; p=$(mktemp -u /run/beretos/icone-XXXXXX).png; passerelle --inspect \"$1\" \"$p\" >/dev/null 2>&1; "
 			"[ -s \"$p\" ] && atelier python3 -I /usr/local/share/magasin/icone.py \"$p\" \"$2\" >/dev/null 2>&1; rm -f \"$p\"";
 		const char *const c[] = {"sh", "-c", script, "sh", inst[i].lnk, inst[i].img, NULL};
 		on = true;
@@ -1495,7 +1495,7 @@ void magasin_windows(const char *path) {
 	// Analyse sans rien executer du fichier, icone extraite, puis le catalogue. Chemins passes en arguments.
 	static const char script[] =
 		"case $1 in *.[mM][sS][iI]) atelier chroot --userspec=1000:1000 --groups=1000 --skip-chdir / /usr/local/bin/msi analyser \"$1\" 2>/dev/null; echo \"taille=$(stat -c %s \"$1\")\"; echo catalogue; exec atelier magasin liste 2>/dev/null;; esac; "
-		"png=/tmp/magasin-$2.png; rm -f \"$png\"; passerelle --analyse \"$1\" \"$png\" 2>/dev/null; echo \"taille=$(stat -c %s \"$1\")\"; "
+		"png=/tmp/magasin-$2.png; rm -f \"$png\"; passerelle --inspect \"$1\" \"$png\" 2>/dev/null; echo \"taille=$(stat -c %s \"$1\")\"; "
 		"[ -s \"$png\" ] && atelier python3 -I /usr/local/share/magasin/icone.py \"$png\" \"/tmp/magasin-$2.bico\" >/dev/null 2>&1; rm -f \"$png\"; "
 		"echo catalogue; atelier magasin liste 2>/dev/null";
 	char tag[32];

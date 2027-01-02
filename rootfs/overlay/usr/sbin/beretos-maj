@@ -10,13 +10,13 @@
 . /usr/lib/beretos/common.sh
 g=8be4df61-93ca-11d2-aa0d-00e098032b8c
 v=${EFIVARS:-/sys/firmware/efi/efivars} m=/run/beretos-esp b=/run/beretos-esp/EFI/BOOT maj=/data/maj note=${NOTE:-/data/beretos/maj-adoptee}
-die() { echo "beretos-maj : $*" >&2; exit 1; }
-vars() { [ -n "$EFIVARS" ] || mountpoint -q $v || mount -t efivarfs efivarfs $v 2>/dev/null; [ -e $v/BootOrder-$g ] || die "demarrage UEFI requis"; }
+die() { echo "beretos update: $*" >&2; exit 1; }
+vars() { [ -n "$EFIVARS" ] || mountpoint -q $v || mount -t efivarfs efivarfs $v 2>/dev/null; [ -e $v/BootOrder-$g ] || die "UEFI boot required"; }
 esp() { # esp ro|rw : monte la partition d'amorcage
 	exec 9> /run/beretos-esp.verrou; flock 9
 	dev=$(blkid 2>/dev/null | awk -F: 'index($0, " LABEL=\"BERETOS_EFI\"") {print $1}')
-	[ -b "$dev" ] || die "partition BERETOS_EFI introuvable ou multiple"
-	mkdir -p $m; mount -t vfat -o umask=077,$1 "$dev" $m || die "montage de $dev impossible"
+	[ -b "$dev" ] || die "BERETOS_EFI partition missing, or more than one"
+	mkdir -p $m; mount -t vfat -o umask=077,$1 "$dev" $m || die "cannot mount $dev"
 	trap 'cd /; umount $m' EXIT
 }
 le() { # le nombre octets : hexadecimal petit-boutiste
@@ -28,7 +28,7 @@ utf16() { printf %s "$1" | xxd -p | tr -d '\n' | sed 's/../&00/g'; echo 0000; }
 une_fois() { # une_fois <fichier dans EFI/BOOT> : le prochain demarrage, et lui seul, prend ce fichier
 	n=${dev##*/}; p=/sys/class/block/$n
 	u=$(blkid "$dev" | sed 's/.* PARTUUID="\([^"]*\)".*/\1/' | tr -d -)
-	[ ${#u} = 32 ] || die "identifiant de partition illisible"
+	[ ${#u} = 32 ] || die "cannot read the partition identifier"
 	guid=$(echo "$u" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)/\4\3\2\1\6\5\8\7/')
 	f=$(utf16 "\\EFI\\BOOT\\$1" | tr -d '\n')
 	chemin=04012a00$(le $(cat $p/partition) 4)$(le $(cat $p/start) 8)$(le $(cat $p/size) 8)${guid}0202
@@ -42,7 +42,7 @@ poser() { # efivarfs veut tout en une seule ecriture ; une variable existante es
 	x=$v/$1-$g
 	echo "07000000$2" | xxd -r -p > /run/beretos-var
 	[ ! -e $x ] || chattr -i $x 2>/dev/null
-	dd if=/run/beretos-var of=$x bs=4096 2>/dev/null && [ "$(xxd -p $x | tr -d '\n')" = "07000000$2" ] || die "le BIOS refuse $1"
+	dd if=/run/beretos-var of=$x bs=4096 2>/dev/null && [ "$(xxd -p $x | tr -d '\n')" = "07000000$2" ] || die "the firmware refuses $1"
 }
 oublier() { # l'entree 0BE0, partout
 	for x in $v/Boot0BE0-$g; do
@@ -73,17 +73,17 @@ etat)
 	;;
 essai)
 	if [ -z "$2" ]; then set -- $maj/*.efi; i=$1; else i=$2; fi
-	[ -f "$i" ] && [ -f "$i.sig" ] || die "aucune mise a jour signee"
+	[ -f "$i" ] && [ -f "$i.sig" ] || die "no signed update"
 	vars
 	# Copie d'abord, puis controle de la copie : le fichier de depart ne peut plus changer entre les deux.
 	esp rw
-	[ "$(df -k $m | awk 'END {print $4}')" -gt $(($(stat -c %s "$i") / 1024 + 1024)) ] || die "plus de place pour l'image"
+	[ "$(df -k $m | awk 'END {print $4}')" -gt $(($(stat -c %s "$i") / 1024 + 1024)) ] || die "no room left for the image"
 	rm -f $b/essai.efi $b/essai.ok
-	cp "$i" $b/essai.efi && sync || die "copie impossible"
+	cp "$i" $b/essai.efi && sync || die "copy failed"
 	echo 3 > /proc/sys/vm/drop_caches
 	sed 's/^/beretos namespaces="beretos-maj" /' ${SIGNATAIRES:-/etc/ssh/authorized_keys} > /run/beretos-signataires
 	ssh-keygen -Y verify -f /run/beretos-signataires -I beretos -n beretos-maj -s "$i.sig" < $b/essai.efi > /dev/null 2>&1 ||
-		{ rm -f $b/essai.efi; die "signature refusee, rien n'est change"; }
+		{ rm -f $b/essai.efi; die "signature refused, nothing changed"; }
 	une_fois essai.efi
 	sync
 	echo "pret : redemarrer pour essayer"
@@ -111,7 +111,7 @@ annonce) annonce ;; # par health.sh, si le PC etait eteint au moment de l'adopti
 retour)
 	vars
 	esp rw
-	[ "$(head -c 2 $b/previous.efi 2>/dev/null)" = MZ ] || die "pas de version precedente"
+	[ "$(head -c 2 $b/previous.efi 2>/dev/null)" = MZ ] || die "no previous version"
 	mv -f $b/BOOTX64.EFI $b/echange.efi && mv -f $b/previous.efi $b/BOOTX64.EFI && mv -f $b/echange.efi $b/previous.efi
 	rm -f $b/previous.new; [ ! -f $b/version.txt ] || mv -f $b/version.txt $b/previous.new
 	[ ! -f $b/previous.txt ] || mv -f $b/previous.txt $b/version.txt

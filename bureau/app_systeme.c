@@ -212,7 +212,7 @@ static void action(Win *w, int id, int arg) {
 	else if (id == ZP_RESULT) go(w, found[arg].page);
 	else if (id == ZP_SEARCH) searching = true;
 	else if (id == ZP_OPEN) opened_rows ^= 1u << (arg & 31);
-	else if (id == ZP_UNINSTALL) applis_action(id, arg);
+	else if (id == ZP_UNINSTALL || id == ZP_DROITS || id == ZP_DROIT) applis_action(id, arg);
 	else pages_action(w, id, arg);
 	params_redraw();
 }

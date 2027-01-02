@@ -26,7 +26,7 @@ from_server() {
 from_ntp() {
 	peers=${server:+-p $server}
 	grep -q nameserver /etc/resolv.conf && peers="$peers -p pool.ntp.org"
-	timeout 10 ntpd -n -q $peers >/var/log/ntp-initial.log 2>&1
+	timeout 10 borne heure ntpd -n -q $peers >/var/log/ntp-initial.log 2>&1
 }
 
 src=none
